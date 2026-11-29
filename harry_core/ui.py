@@ -21,13 +21,15 @@ Vosk model through ``POST /api/stt``). Nothing is uploaded to a third party.
 
 import json
 import logging
+import os
 import queue
+import re
 import threading
 import time
 import uuid
 from collections import OrderedDict
 
-from . import events, config
+from . import events, config, runtime_paths
 from .brain import get_brain
 from .security import get_permissions
 
@@ -79,7 +81,7 @@ def create_app():
     global _flask
     if _flask is not None:
         return _flask
-    from flask import Flask, request, jsonify, Response
+    from flask import Flask, request, jsonify, Response, session
 
     app = Flask(__name__, static_folder=None)
     brain = get_brain()
@@ -135,7 +137,17 @@ def create_app():
 
     # ---------------- request execution ----------------
 
-    def _execute(rid, text, source, admin_info=None):
+    def _owner():
+        """Who this conversation belongs to: the signed-in account, else local."""
+        from . import tenant
+        try:
+            uid = session.get("uid") or session.get("admin_uid")
+        except Exception:
+            uid = None
+        return str(uid or tenant.current() or "local")
+
+    def _execute(rid, text, source, admin_info=None, conversation_id=None,
+                 conversation_owner=None):
         started = time.perf_counter()
         entry = _requests.get(rid)
         # Privileged commands are authorised by the verified elevation token, not
@@ -167,6 +179,16 @@ def create_app():
                 _admin.reset_request_admin(admin_token)
             if entry is not None:
                 entry["elapsed_ms"] = round((time.perf_counter() - started) * 1000)
+                if (conversation_id and conversation_owner
+                        and entry.get("response")):
+                    try:
+                        from . import history
+                        history.get_store().append(
+                            conversation_owner, conversation_id, "assistant",
+                            entry["response"],
+                            meta={"request_id": rid, "ms": entry["elapsed_ms"]})
+                    except Exception as e:
+                        log.debug("history append failed: %s", e)
                 log.info("request %s finished in %sms (%s)", rid,
                          entry["elapsed_ms"], entry["status"])
 
@@ -174,6 +196,20 @@ def create_app():
 
     @app.get("/")
     def index():
+        return _INDEX_HTML
+
+    @app.get("/home")
+    def home():
+        """The conversational home screen (sidebar, robot face, composer)."""
+        from . import home as home_page
+        response = Response(home_page.PAGE, mimetype="text/html")
+        # Every render reflects live account and model state.
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.get("/classic")
+    def classic():
+        """The original dashboard, kept reachable while / stays classic."""
         return _INDEX_HTML
 
     # ---------------- installable app ----------------
@@ -222,6 +258,16 @@ def create_app():
         rid = str(payload.get("request_id") or "").strip() or uuid.uuid4().hex
         source = "ui-voice" if payload.get("source") == "ui-voice" else "ui"
         wait = bool(payload.get("wait"))
+        # Optional conversation: the user turn is stored before work starts, so a
+        # crash mid-answer still leaves the question in the history.
+        conversation_id = str(payload.get("conversation_id") or "").strip()
+        conversation_owner = None
+        if conversation_id:
+            from . import history
+            conversation_owner = _owner()
+            if not history.get_store().append(conversation_owner, conversation_id,
+                                              "user", text, meta={"source": source}):
+                return jsonify({"error": "unknown conversation"}), 404
         # Screen context is only accepted from a live sharing session, and only
         # as text the vision model produced - never an arbitrary client claim.
         if payload.get("use_screen_context"):
@@ -259,10 +305,13 @@ def create_app():
         admin_info = adminui.current()
 
         if wait:
-            _execute(rid, text, source, admin_info)
+            _execute(rid, text, source, admin_info, conversation_id,
+                     conversation_owner)
             return jsonify(_public(entry)), 200
 
-        threading.Thread(target=_execute, args=(rid, text, source, admin_info),
+        threading.Thread(target=_execute,
+                         args=(rid, text, source, admin_info, conversation_id,
+                               conversation_owner),
                          daemon=True, name=f"chat-{rid[:6]}").start()
         return jsonify(_public(entry)), 202
 
@@ -317,6 +366,149 @@ def create_app():
         if action == "trigger":
             return jsonify(conversation.trigger())
         return jsonify({"error": "unknown action"}), 400
+
+    # ---------------- conversation history -------------
+
+    @app.get("/api/conversations")
+    def conversations_index():
+        from . import history
+        store = history.get_store()
+        owner = _owner()
+        query = (request.args.get("q") or "").strip()
+        folder = request.args.get("folder")
+        archived = (request.args.get("archived") or "").lower() in ("1", "true")
+        return jsonify({
+            "conversations": store.list(
+                owner, query=query or None,
+                folder=folder if folder not in (None, "", "all") else None,
+                include_archived=archived),
+            "folders": store.folders(owner),
+            "stats": store.stats(owner),
+        })
+
+    @app.post("/api/conversations")
+    def conversations_create():
+        from . import history
+        payload = request.get_json(silent=True) or {}
+        conversation = history.get_store().create(
+            _owner(), title=payload.get("title"), folder=payload.get("folder"))
+        return jsonify({"conversation": conversation}), 201
+
+    @app.get("/api/conversations/<conversation_id>")
+    def conversations_get(conversation_id):
+        from . import history
+        conversation = history.get_store().get(_owner(), conversation_id)
+        if not conversation:
+            return jsonify({"error": "unknown conversation"}), 404
+        return jsonify({"conversation": conversation})
+
+    @app.patch("/api/conversations/<conversation_id>")
+    def conversations_update(conversation_id):
+        from . import history
+        payload = request.get_json(silent=True) or {}
+        if not isinstance(payload, dict) or not payload:
+            return jsonify({"error": "nothing to change"}), 400
+        allowed = {"title", "pinned", "archived", "folder"}
+        if any(key not in allowed for key in payload):
+            return jsonify({"error": "unknown conversation field"}), 400
+        if "title" in payload and not str(payload["title"] or "").strip():
+            return jsonify({"error": "a title is required"}), 400
+        conversation = history.get_store().update(
+            _owner(), conversation_id, title=payload.get("title"),
+            pinned=payload.get("pinned"), archived=payload.get("archived"),
+            folder=payload["folder"] if "folder" in payload else Ellipsis)
+        if conversation is None:
+            return jsonify({"error": "unknown conversation"}), 404
+        return jsonify({"conversation": conversation})
+
+    @app.delete("/api/conversations/<conversation_id>")
+    def conversations_delete(conversation_id):
+        from . import history
+        if not history.get_store().delete(_owner(), conversation_id):
+            return jsonify({"error": "unknown conversation"}), 404
+        return jsonify({"ok": True})
+
+    @app.post("/api/stop/resume")
+    def resume_after_stop():
+        """Lift the emergency-stop flag so normal work can continue."""
+        events.clear_stop()
+        return jsonify({"ok": True, "stopped": False})
+
+    # ---------------- attachments -------------
+
+    UPLOAD_MAX_BYTES = 25 * 1024 * 1024
+    UPLOAD_KINDS = {
+        ".png": ("image", (b"\x89PNG\r\n\x1a\n",)),
+        ".jpg": ("image", (b"\xff\xd8\xff",)),
+        ".jpeg": ("image", (b"\xff\xd8\xff",)),
+        ".gif": ("image", (b"GIF87a", b"GIF89a")),
+        ".webp": ("image", (b"RIFF",)),
+        ".pdf": ("document", (b"%PDF-",)),
+        ".docx": ("document", (b"PK\x03\x04",)),
+        ".xlsx": ("document", (b"PK\x03\x04",)),
+        ".pptx": ("document", (b"PK\x03\x04",)),
+        ".txt": ("text", None),
+        ".md": ("text", None),
+        ".csv": ("text", None),
+        ".json": ("text", None),
+        ".mp3": ("audio", (b"ID3", b"\xff\xfb", b"\xff\xf3")),
+        ".wav": ("audio", (b"RIFF",)),
+        ".m4a": ("audio", None),
+        ".mp4": ("video", None),
+        ".webm": ("video", (b"\x1aE\xdf\xa3",)),
+    }
+
+    def _uploads_root():
+        explicit = os.environ.get("HARRY_DOCUMENTS_DIR", "").strip()
+        base = explicit or os.path.join(
+            runtime_paths.workspace_root(), config.CONFIG.get("data_dir", "data"),
+            "documents")
+        return os.path.join(base, "uploads")
+
+    @app.post("/api/upload")
+    def upload():
+        """Store one attachment for this owner with strict type checks."""
+        from . import tenant
+        uploaded = request.files.get("file")
+        if uploaded is None or not uploaded.filename:
+            return jsonify({"error": "no file was supplied"}), 400
+        name = os.path.basename(str(uploaded.filename))
+        extension = os.path.splitext(name)[1].lower()
+        if extension not in UPLOAD_KINDS:
+            return jsonify({"error": f"{extension or 'that file type'} is not "
+                                     "accepted here"}), 415
+        kind, magic = UPLOAD_KINDS[extension]
+        data = uploaded.read(UPLOAD_MAX_BYTES + 1)
+        if not data:
+            return jsonify({"error": "the file is empty"}), 400
+        if len(data) > UPLOAD_MAX_BYTES:
+            return jsonify({"error": "the file is larger than 25 MB"}), 413
+        if magic and not any(data.startswith(prefix) for prefix in magic):
+            # The extension claims one thing and the bytes say another.
+            return jsonify({"error": "the file content does not match its "
+                                     "extension"}), 415
+        folder = os.path.join(_uploads_root(), tenant.safe_name(_owner()))
+        os.makedirs(folder, exist_ok=True)
+        file_id = uuid.uuid4().hex + extension
+        with open(os.path.join(folder, file_id), "wb") as handle:
+            handle.write(data)
+        return jsonify({"ok": True, "file": {
+            "id": file_id, "name": name[:120], "size": len(data),
+            "kind": kind, "url": f"/api/upload/{file_id}"}}), 201
+
+    @app.get("/api/upload/<file_id>")
+    def upload_file(file_id):
+        from flask import send_file
+        from . import tenant
+        if not re.fullmatch(r"[0-9a-f]{16,32}\.[a-z0-9]{2,5}", str(file_id or "")):
+            return jsonify({"error": "unknown file"}), 404
+        folder = os.path.join(_uploads_root(), tenant.safe_name(_owner()))
+        path = os.path.join(folder, file_id)
+        if not os.path.isfile(path):
+            return jsonify({"error": "unknown file"}), 404
+        return send_file(path, as_attachment=False,
+                         download_name=file_id,
+                         max_age=0)
 
     @app.get("/api/timing")
     def timing_recent():
@@ -493,6 +685,12 @@ def create_app():
 
     @app.get("/api/preferences")
     def get_preferences():
+        from flask import session
+        uid = session.get("uid") or session.get("admin_uid")
+        email = session.get("email") or session.get("admin_email")
+        account = {"name": (email or "").split("@")[0] or "Local",
+                   "email": email or "",
+                   "local": not bool(uid)}
         return jsonify({
             "theme": config.CONFIG.get("appearance", {}).get("theme", "system"),
             "language": config.CONFIG.get("language", {}).get("preference", "auto"),
@@ -501,6 +699,7 @@ def create_app():
                 "codex_enabled": bool(config.CONFIG.get("integrations", {}).get("codex_enabled", True)),
                 "claude_enabled": bool(config.CONFIG.get("integrations", {}).get("claude_enabled", True)),
             },
+            "account": account,
         })
 
     @app.post("/api/preferences")
@@ -1185,6 +1384,7 @@ _INDEX_HTML = """<!doctype html>
     <label class="top-control">Response language
       <select id="languageSel" aria-label="Response language preference"><option value="auto">Automatic</option><option value="mixed">Telugu + English</option><option value="english">English</option><option value="telugu">Telugu</option></select>
     </label>
+    <a href="/home" class="helper" title="Conversational home screen">New home ↗</a>
     <a href="/vr" class="helper">Immersive view ↗</a>
   </header>
   <div class="layout">
