@@ -33,6 +33,35 @@ def _extract_json(raw):
         raise ValueError(f"no JSON in model reply: {raw[:120]}")
     return json.loads(m.group(0))
 
+def normalise_plan_steps(entries, team):
+    """Validate model-proposed step ownership against Harry's actual team."""
+    members = (team or {}).get("members") or []
+    allowed = {m.get("key") for m in members
+                if isinstance(m, dict) and m.get("key")}
+    default_owner = (team or {}).get("lead_specialist") or "general"
+    if default_owner not in allowed:
+        default_owner = "general"
+    steps = []
+    for entry in list(entries or [])[:6]:
+        if not isinstance(entry, dict) or not entry.get("description"):
+            continue
+        owner = str(entry.get("owner_role") or default_owner)
+        if owner not in allowed:
+            owner = default_owner
+        args = entry.get("args") or {}
+        if not isinstance(args, dict):
+            args = {}
+        steps.append({
+            "description": str(entry["description"])[:2000],
+            "tool": str(entry.get("tool")) if entry.get("tool") else None,
+            "args": args,
+            "owner_role": owner,
+            "verification": str(entry.get("verification") or "")[:500],
+            "status": "pending",
+            "result": None,
+        })
+    return steps
+
 NEW, UNDERSTANDING, PLANNING, WAITING_FOR_PERMISSION, EXECUTING, VERIFYING, \
     COMPLETED, ERROR, ANALYZING_ERROR, RETRYING, FAILED, CANCELLED = (
         "NEW", "UNDERSTANDING", "PLANNING", "WAITING_FOR_PERMISSION",
@@ -53,7 +82,7 @@ _FOLLOWUP = re.compile(
 
 class Task:
     def __init__(self, title, description="", task_id=None, request_id=None,
-                 understanding=None, plan=None):
+                 understanding=None, plan=None, team=None):
         # The millisecond stamp plus a uuid suffix guarantees unique ids even
         # when two tasks are created inside the same millisecond.
         self.id = task_id or f"task_{int(time.time() * 1000)}_{uuid.uuid4().hex[:6]}"
@@ -66,6 +95,9 @@ class Task:
         # Plan contract: acceptance criteria, risk level, requires_approval and
         # the time budget this task may consume.
         self.plan = plan or {}
+        # Team membership and step ownership survive restarts for transparent
+        # progress reporting; this stores role metadata, never private reasoning.
+        self.team = team or {}
         self.status = NEW
         self.kind = "question"            # question | task (decided in UNDERSTANDING)
         self.goal = ""                    # short restatement (display only)
@@ -86,7 +118,7 @@ class Task:
     @classmethod
     def from_dict(cls, d):
         t = cls(d.get("title", ""), d.get("description", ""), d.get("id"),
-                d.get("request_id"))
+                d.get("request_id"), team=d.get("team") or {})
         t.__dict__.update(d)
         return t
 
@@ -123,7 +155,7 @@ class TaskEngine:
     # -- CRUD --------------------------------------------------------------
 
     def create_task(self, title, description="", request_id=None,
-                    understanding=None, plan=None):
+                    understanding=None, plan=None, team=None):
         """Create a task. A repeated ``request_id`` returns the first task.
 
         The request id comes from the client, so a resubmitted request (double
@@ -137,7 +169,7 @@ class TaskEngine:
                                  existing.id, request_id)
                         return existing.to_dict()
             task = Task(title, description, request_id=request_id,
-                        understanding=understanding, plan=plan)
+                        understanding=understanding, plan=plan, team=team)
             self.tasks[task.id] = task
             self._save()
         events.emit("task_created", {"id": task.id, "title": title})
@@ -257,7 +289,8 @@ class TaskEngine:
         from .language_policy import instruction as language_instruction
         from . import config
         agent = select_agent(task.title)
-        team = compose_team(task.title, intent="task", domain=agent.key)
+        team = task.team or compose_team(task.title, intent="task", domain=agent.key)
+        task.team = team
         team_charter = planning_guidance(team)
         lang_rule = language_instruction(
             task.title, config.CONFIG.get("language", {}).get("preference", "auto")
@@ -274,11 +307,14 @@ Available tools:
 {catalog}
 
 Respond with JSON only:
-{{"steps": [{{"description": "...", "tool": "tool_name or null", "args": {{}}}}]}}
+{{"steps": [{{"description": "...", "tool": "tool_name or null", "args": {{}}, "owner_role": "team role key", "verification": "observable check"}}]}}
 
 Rules:
 - Preserve EXACT filenames, paths and content strings from the GOAL in the steps.
 - Prefer a direct tool step (e.g. write_file) over vague "identify" steps.
+- Assign every step to one listed team role using its exact role key.
+- Give every step a short observable verification check.
+- Never invent a role or tool; unknown role keys will be reassigned to the lead specialist.
 - {lang_rule}
 
 GOAL (exact user request): {task.title}
@@ -290,24 +326,18 @@ Memory context: {self._memory_context(task.title)}"""
                            options={"num_predict": 400, "temperature": 0.2},
                            json_mode=True)
             data = _extract_json(raw)
-            steps = []
             entries = data.get("steps", []) if isinstance(data, dict) else data
-            for s in entries[:6]:
-                if isinstance(s, dict) and s.get("description"):
-                    steps.append({
-                        "description": str(s["description"]),
-                        "tool": s.get("tool") or None,
-                        "args": s.get("args") or {},
-                        "status": "pending",
-                        "result": None,
-                    })
+            steps = normalise_plan_steps(entries, team)
             if steps:
                 return steps
         except Exception as e:
             log.warning("LLM planning failed (%s); using generic step", e)
         return [{
             "description": f"Work on: {task.title}",
-            "tool": None, "args": {}, "status": "pending", "result": None,
+            "tool": None, "args": {},
+            "owner_role": (task.team or {}).get("lead_specialist", "general"),
+            "verification": "Confirm the requested outcome and report evidence.",
+            "status": "pending", "result": None,
         }]
 
     def _memory_context(self, query):
@@ -358,8 +388,14 @@ Memory context: {self._memory_context(task.title)}"""
             stage("plan", t0)
             with self._lock:
                 self._save()
+            events.emit("task_team", {
+                "id": task.id,
+                "leader": (task.team or {}).get("leader", "coordinator"),
+                "members": [m.get("key") for m in (task.team or {}).get("members", [])
+                            if isinstance(m, dict)],
+            })
             events.emit("task_planned", {"id": task.id,
-                                         "steps": [s["description"] for s in task.steps]})
+                                         "steps": task.steps})
             self.update_status(task, EXECUTING)
 
         # 3. EXECUTING step by step (never repeats completed steps)
@@ -427,13 +463,21 @@ Memory context: {self._memory_context(task.title)}"""
             step["status"] = "running"
             with self._lock:
                 self._save()
+            events.emit("task_step_started", {
+                "id": task.id, "step": step.get("description"),
+                "owner_role": step.get("owner_role", "general"),
+                "verification": step.get("verification", ""),
+            })
             try:
                 result = self._execute_step(task, step)
                 step["result"] = result
                 step["status"] = "done"
-                events.emit("task_step_done", {"id": task.id,
-                                               "step": step["description"],
-                                               "result": str(result)[:200]})
+                events.emit("task_step_done", {
+                    "id": task.id, "step": step["description"],
+                    "owner_role": step.get("owner_role", "general"),
+                    "verification": step.get("verification", ""),
+                    "result": str(result)[:200],
+                })
             except events.EmergencyStop:
                 raise
             except Exception as e:
@@ -475,7 +519,14 @@ Memory context: {self._memory_context(task.title)}"""
             f"- {s['description']}: {str(s.get('result'))[:150]}"
             for s in task.steps if s.get("result")
         ) or "none yet"
-        prompt = f"""You are an autonomous agent EXECUTING one step of a task.
+        role_key = str(step.get("owner_role") or "general")
+        role = next((m for m in (task.team or {}).get("members", [])
+                     if isinstance(m, dict) and m.get("key") == role_key), {})
+        role_name = role.get("name") or "Assigned Specialist"
+        role_duty = role.get("responsibility") or "Complete the assigned step safely."
+        prompt = f"""You are Harry's {role_name}, the internal specialist assigned by Harry.
+Your responsibility: {role_duty}
+Harry remains the coordinator and final authority. Use the shared task context.
 Choose ONE action. If no tool is needed, reply with JSON {{"action": "answer", "content": "..."}}.
 If a tool is needed, reply with JSON {{"action": "tool", "tool": "name", "args": {{...}}}}.
 If the task is destructive/sensitive, reply {{"action": "confirm", "reason": "..."}} instead.
@@ -484,7 +535,9 @@ Tools:
 {registry.catalog()}
 
 Task: {task.title}
+Assigned specialist: {role_name} ({role_key})
 Step: {step['description']}
+Required verification: {step.get('verification') or 'Confirm the step result is correct.'}
 Language rule for user-visible answer content: {lang_rule}
 Previous step results: {prior}
 Memory: {self._memory_context(task.title + ' ' + step['description'])}"""
@@ -532,12 +585,17 @@ Memory: {self._memory_context(task.title + ' ' + step['description'])}"""
                 log.info("task %s evidence failed: %s", task.id, evidence)
                 return False
 
-        summary = [{"step": s["description"], "status": s["status"],
-                    "result": str(s.get("result"))[:400]} for s in task.steps]
+        summary = [{
+            "step": s["description"], "owner_role": s.get("owner_role", "general"),
+            "verification": s.get("verification", ""),
+            "status": s["status"], "result": str(s.get("result"))[:400],
+        } for s in task.steps]
         criteria = "".join(
             f"- {c}\n" for c in ((task.plan or {}).get("acceptance_criteria") or []))
         prompt = (
-            "You are verifying whether an autonomous agent accomplished a goal.\n"
+            "You are Harry's Verification Specialist. Harry is the coordinator "
+            "and retains final authority. Check each step's assigned verification "
+            "criterion against recorded evidence; do not invent successful outcomes.\n"
             f"GOAL: {task.title}\n"
             + (f"ACCEPTANCE CRITERIA:\n{criteria}" if criteria else "")
             + "STEP RESULTS: " + json.dumps(summary, ensure_ascii=False)[:2000] + "\n\n"
@@ -616,9 +674,16 @@ Memory: {self._memory_context(task.title + ' ' + step['description'])}"""
             return False
 
         self.update_status(task, ANALYZING_ERROR)
-        prompt = f"""A step failed. Analyze and propose a fix.
+        role_key = str(step.get("owner_role") or "general")
+        role = next((m for m in (task.team or {}).get("members", [])
+                     if isinstance(m, dict) and m.get("key") == role_key), {})
+        role_name = role.get("name") or "Assigned Specialist"
+        prompt = f"""A step failed. You are Harry's {role_name}, the specialist
+responsible for this step. Analyze the evidence and propose a safe correction.
+Harry remains coordinator and final authority.
 Task: {task.title}
 Failed step: {step['description']}
+Required verification: {step.get('verification') or 'Confirm the step result.'}
 Error: {task.error}
 Respond JSON: {{"analysis": "...", "strategy": "retry" | "alternative",
  "new_step": {{"description": "...", "tool": "name or null", "args": {{}}}} or null}}"""

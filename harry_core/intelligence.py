@@ -598,12 +598,14 @@ def route(understanding):
     if missing:
         why += f"; not installed: {', '.join(missing)}"
     from .team import compose_team, public_summary
-    team_summary = public_summary(compose_team(text, intent=intent, domain=agent.key))
+    team_context = compose_team(text, intent=intent, domain=agent.key)
+    team_summary = public_summary(team_context)
     why += (f"; Harry coordinates {len(team_summary['members'])} internal roles "
             "with one configured model")
     return {
         "agent": agent.key, "agent_name": agent.name,
         "model_class": agent.task_class, "team": team_summary,
+        "team_context": team_context,
         "tools": tools, "blocked_tools": blocked,
         "missing_tools": missing, "why": why,
     }

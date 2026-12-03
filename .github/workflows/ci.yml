@@ -46,6 +46,9 @@ jobs:
       - name: Internal specialist team tests
         run: python tests/team_orchestration_test.py
 
+      - name: Team task-plan tests
+        run: python tests/team_plan_test.py
+
       - name: Dashboard tests (deterministic, no model or hardware needed)
         run: python tests/dashboard_test.py
 
@@ -69,9 +72,26 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install flask requests beautifulsoup4 psutil numpy sympy pyinstaller
       - name: Build the EXE
-        # Evidence that the packaged entry point still resolves. Artifacts are not
-        # published from CI; releases are cut manually (see BUILD_INSTALL.md).
+        # Build validation only; this CI artifact is not a public release.
         run: python build_windows.py --no-model-copy
+      - name: Install Inno Setup
+        shell: powershell
+        run: choco install innosetup --no-progress -y
+      - name: Compile Windows installer
+        shell: powershell
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
+          & $iscc installer\harry.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (!(Test-Path 'installer\Output\HarrySetup.exe')) { throw 'Installer output missing' }
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: harry-installer-${{ github.sha }}
+          path: installer/Output/HarrySetup.exe
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload portable build
         uses: actions/upload-artifact@v4
         with:
