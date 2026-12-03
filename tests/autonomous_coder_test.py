@@ -82,7 +82,7 @@ class GeneratedCodeSafetyTests(unittest.TestCase):
     def test_secret_shaped_value_is_rejected(self):
         files = [
             {"path": "harry_core/example_feature.py",
-             "content": "API_KEY = 'ghp_abcdefghijklmnopqrstuvwxyz123456'\n"},
+             "content": "API_KEY = 'ghp_' + 'a' * 28\n"},
             {"path": "tests/example_test.py", "content": "assert True\n"},
         ]
         with self.assertRaises(autonomous_coder.CodeGenerationError):
