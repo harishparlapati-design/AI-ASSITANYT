@@ -104,6 +104,7 @@ class GeneratedCodeSafetyTests(unittest.TestCase):
             {"path": f"harry_core/feature_{i}.py", "content": f"VALUE = {i}\n"}
             for i in range(6)
         ]
+        files.append({"path": "tests/feature_test.py", "content": "assert True\n"})
         with self.assertRaises(autonomous_coder.CodeGenerationError):
             autonomous_coder.validate_generated_files(self.root, files)
 
