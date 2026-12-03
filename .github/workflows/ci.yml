@@ -46,6 +46,9 @@ jobs:
       - name: Internal specialist team tests
         run: python tests/team_orchestration_test.py
 
+      - name: Team task-plan tests
+        run: python tests/team_plan_test.py
+
       - name: Dashboard tests (deterministic, no model or hardware needed)
         run: python tests/dashboard_test.py
 
