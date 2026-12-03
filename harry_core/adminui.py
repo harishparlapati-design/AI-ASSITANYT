@@ -667,7 +667,7 @@ function devActions(r){
   const id=r.id;
   const btn=(label,call,cls)=>'<button class="'+(cls||'')+'" onclick="devAction(\''+id+'\',\''+call+'\')">'+label+'</button>';
   if(r.status==='proposed')return btn('Request approval','request');
-  if(r.status==='awaiting_approval')return btn('Start (needs approval)','start');
+  if(r.status==='awaiting_approval')return btn('Implement with Harry','implement','primary')+btn('Stage only','start');
   if(r.status==='implementing')return btn('Run checks','checks','primary')+btn('Rollback','rollback','danger');
   if(r.status==='ready')return btn('Activate','activate','primary')+btn('Rollback','rollback','danger');
   if(r.status==='failed')return btn('Rollback','rollback','danger');
@@ -693,6 +693,7 @@ async function proposeDev(){
 }
 async function devAction(id,action){
   if(action==='activate'&&!confirm('Commit the staged branch? Nothing is merged or pushed.'))return;
+  if(action==='implement'&&!confirm('Harry will generate code in an isolated worktree and run tests. Continue?'))return;
   if(action==='rollback'&&!confirm('Remove the staging worktree and delete its branch?'))return;
   try{await api('/api/admin/devwork/'+id+'/'+action,{method:'POST',body:{}});loadEdith();}
   catch(e){alert(e.message);}
@@ -1969,6 +1970,9 @@ def install(app):
         actor = info["user_id"]
         if action == "request":
             result = devwork.request_approval(run_id, requested_by=actor)
+        elif action == "implement":
+            from .autonomous_coder import implement
+            result = implement(run_id, actor=actor)
         elif action == "start":
             result = devwork.start(run_id, actor=actor)
         elif action == "changes":

@@ -195,8 +195,12 @@ print(report)
 check("diagnostics runs", lambda: "Harry System Check" in report)
 
 # ---------------------------------------------------------------- resume/persistence
-tasks = engine.list_tasks()
-check("tasks persisted", lambda: len(tasks) >= 2)
+# Persistence is tested with a deterministic task rather than assuming a
+# live LLM was available to create tasks earlier in this smoke run.
+probe = engine.create_task("smoke persistence probe")
+engine._load()
+check("tasks persisted", lambda: bool(probe.get("id")) and
+      probe["id"] in engine.tasks)
 
 print(f"\n===== RESULT: {len(PASS)} passed, {len(FAIL)} failed, "
       f"{len(SKIP)} skipped =====")
