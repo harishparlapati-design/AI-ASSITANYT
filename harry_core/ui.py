@@ -2028,14 +2028,29 @@ es.addEventListener('user_message', function(e){
   addMsg('user', '🎙️ ' + (d.text || ''), d.request_id ? 'u:' + d.request_id : null);
 });
 
-['task_status', 'task_planned', 'task_step_done', 'task_error', 'reminder_due',
- 'daily_briefing', 'emergency_stop'].forEach(function(name){
+['task_status', 'task_team', 'task_planned', 'task_step_started',
+ 'task_step_done', 'task_error', 'reminder_due', 'daily_briefing',
+ 'emergency_stop'].forEach(function(name){
   es.addEventListener(name, function(e){
     let d = {};
     try { d = JSON.parse(e.data); } catch (_) {}
     if (name === 'task_status') sys('task ' + d.status + ': ' + d.title);
-    else if (name === 'task_planned') sys('plan: ' + (d.steps || []).join(' → '));
-    else if (name === 'task_step_done') sys('✓ ' + (d.step || '') + (d.result ? ' → ' + d.result : ''));
+    else if (name === 'task_team') sys('team: Harry coordinating ' + (d.members || []).join(', '));
+    else if (name === 'task_planned') {
+      const steps = (d.steps || []).map(function(s){
+        if (typeof s === 'string') return s;
+        return (s.owner_role ? '[' + s.owner_role + '] ' : '') + (s.description || 'step');
+      });
+      sys('plan: ' + steps.join(' → '));
+    }
+    else if (name === 'task_step_started') {
+      sys('→ [' + (d.owner_role || 'specialist') + '] ' + (d.step || '') +
+          (d.verification ? ' · check: ' + d.verification : ''));
+    }
+    else if (name === 'task_step_done') {
+      sys('✓ [' + (d.owner_role || 'specialist') + '] ' + (d.step || '') +
+          (d.result ? ' → ' + d.result : ''));
+    }
     else if (name === 'task_error') sys('⚠ ' + d.error);
     else if (name === 'reminder_due') addMsg('harry', '⏰ ' + d.text);
     else if (name === 'daily_briefing') addMsg('harry', '☀️ ' + d.active_tasks + ' active tasks');
@@ -2043,7 +2058,6 @@ es.addEventListener('user_message', function(e){
     scheduleRefresh();
   });
 });
-
 es.addEventListener('permission_request', function(e){
   let d = {};
   try { d = JSON.parse(e.data); } catch (_) {}
