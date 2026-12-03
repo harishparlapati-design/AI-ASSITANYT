@@ -674,9 +674,16 @@ Memory: {self._memory_context(task.title + ' ' + step['description'])}"""
             return False
 
         self.update_status(task, ANALYZING_ERROR)
-        prompt = f"""A step failed. Analyze and propose a fix.
+        role_key = str(step.get("owner_role") or "general")
+        role = next((m for m in (task.team or {}).get("members", [])
+                     if isinstance(m, dict) and m.get("key") == role_key), {})
+        role_name = role.get("name") or "Assigned Specialist"
+        prompt = f"""A step failed. You are Harry's {role_name}, the specialist
+responsible for this step. Analyze the evidence and propose a safe correction.
+Harry remains coordinator and final authority.
 Task: {task.title}
 Failed step: {step['description']}
+Required verification: {step.get('verification') or 'Confirm the step result.'}
 Error: {task.error}
 Respond JSON: {{"analysis": "...", "strategy": "retry" | "alternative",
  "new_step": {{"description": "...", "tool": "name or null", "args": {{}}}} or null}}"""
