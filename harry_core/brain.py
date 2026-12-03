@@ -499,7 +499,7 @@ class Brain:
                         f"{len(plan.get('acceptance_criteria') or [])} criteria")
                 task = self.engine.create_task(
                     text, request_id=rid, understanding=understanding,
-                    plan=plan, team=(routing or {}).get("team"))
+                    plan=plan, team=(routing or {}).get("team_context"))
                 timing.mark("task_created")
                 log.info("[%s] task %s created", rid, task["id"])
                 result = self.engine.run_task(
