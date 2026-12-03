@@ -151,7 +151,9 @@ def terminal_run(args):
         return {"ok": False, "error": "empty command"}
     timeout = int(args.get("timeout", 60))
     cwd = _root(args.get("cwd", "."))
-    shell = IS_WINDOWS
+    # The tool accepts a command string; use the platform shell on both OSes.
+    # Permission checks are enforced by ToolRegistry before this function runs.
+    shell = True
     try:
         completed = subprocess.run(
             command, shell=shell, cwd=cwd, capture_output=True,
