@@ -43,7 +43,7 @@ jobs:
       - name: Autonomous coding engine safety tests
         run: python tests/autonomous_coder_test.py
 
-      - name: Dashboard tests (deterministic, no model or hardware needed)
+      - name: Internal specialist team tests\n        run: python tests/team_orchestration_test.py\n\n      - name: Dashboard tests (deterministic, no model or hardware needed)
         run: python tests/dashboard_test.py
 
       - name: Smoke tests (live-model checks skip when Ollama is absent)
