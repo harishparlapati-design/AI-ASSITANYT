@@ -30,7 +30,7 @@ _PROTECTED_NAMES = {
     "auth.py", "sessions.py", "tenant.py", "capabilities.py",
 }
 _FORBIDDEN_AST_CALLS = {"eval", "exec", "compile", "__import__"}
-_FORBIDDEN_IMPORTS = {"ctypes", "multiprocessing"}
+_FORBIDDEN_IMPORTS = {"ctypes", "multiprocessing", "subprocess"}
 _SECRET = re.compile(
     r"-----BEGIN [A-Z ]*PRIVATE KEY-----|\bgh[pousr]_[A-Za-z0-9]{20,}\b|"
     r"\bAKIA[0-9A-Z]{16}\b|\b(?:api[_-]?key|password|secret|token)\s*[:=]\s*"
@@ -107,8 +107,8 @@ def _read_context(worktree, record):
         "harry_core/agents.py", "harry_core/llm.py",
         "harry_core/devwork.py", "harry_core/task_engine.py",
     ]
-    tests = [p for p in (record.get("analysis") or {}).get("tests", [])
-             if str(p).startswith("tests/")]
+    tests = [str(p) if str(p).startswith("tests/") else "tests/" + str(p)
+             for p in (record.get("analysis") or {}).get("tests", [])]
     requested += tests[:8]
     seen, chunks, used = set(), [], 0
     root = Path(worktree).resolve()
@@ -188,6 +188,11 @@ def _write_generated_files(worktree, files):
             raise CodeGenerationError("generated code exceeds the bounded file-size budget")
         _static_review(rel, source)
         target = root / rel
+        # Resolve before mkdir as well as after it: an existing symlinked
+        # parent must never cause directory creation outside the worktree.
+        if os.path.commonpath(
+                (str(root), str(target.parent.resolve(strict=False)))) != str(root):
+            raise CodeGenerationError(f"generated path escapes the worktree: {rel}")
         target.parent.mkdir(parents=True, exist_ok=True)
         if target.is_symlink() or os.path.commonpath(
                 (str(root), str(target.parent.resolve()))) != str(root):
