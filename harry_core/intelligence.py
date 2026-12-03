@@ -597,14 +597,15 @@ def route(understanding):
         why += f"; excluded (capability not usable): {', '.join(blocked)}"
     if missing:
         why += f"; not installed: {', '.join(missing)}"
+    from .team import compose_team, public_summary
+    team_summary = public_summary(compose_team(text, intent=intent, domain=agent.key))
+    why += (f"; Harry coordinates {len(team_summary['members'])} internal roles "
+            "with one configured model")
     return {
-        "agent": agent.key,
-        "agent_name": agent.name,
-        "model_class": agent.task_class,
-        "tools": tools,
-        "blocked_tools": blocked,
-        "missing_tools": missing,
-        "why": why,
+        "agent": agent.key, "agent_name": agent.name,
+        "model_class": agent.task_class, "team": team_summary,
+        "tools": tools, "blocked_tools": blocked,
+        "missing_tools": missing, "why": why,
     }
 
 
@@ -620,6 +621,11 @@ def instructions(understanding, routing=None):
     if intent == TASK:
         parts.append("Work the steps in order, check the result of each one, "
                      "and report evidence rather than intentions.")
+        if routing:
+            parts.append("Harry is the coordinator. Follow internal handoffs "
+                         "between the lead specialist, implementer, verifier "
+                         "and security reviewer. These are roles inside one "
+                         "configured model, not external AI services.")
     elif intent == DEVELOPMENT:
         parts.append("This is a request to change Harry itself. Do not claim "
                      "the change is done; a development run must be planned, "

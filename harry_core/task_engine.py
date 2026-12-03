@@ -253,17 +253,22 @@ class TaskEngine:
         the model + tools work it out anyway.
         """
         from .agents import catalog_hint, select_agent
+        from .team import compose_team, planning_guidance
         from .language_policy import instruction as language_instruction
         from . import config
         agent = select_agent(task.title)
+        team = compose_team(task.title, intent="task", domain=agent.key)
+        team_charter = planning_guidance(team)
         lang_rule = language_instruction(
             task.title, config.CONFIG.get("language", {}).get("preference", "auto")
         )
         catalog = get_registry().catalog()
-        prompt = f"""You are the planner of an autonomous assistant, acting as the
-{agent.name} ({agent.description}).
-Break the GOAL into 1-6 concrete, ordered steps. Prefer using available tools.
-This specialist usually needs: {catalog_hint(agent)}
+        prompt = f"""You are Harry, the coordinator of an autonomous assistant, working
+with the {agent.name} ({agent.description}) as the lead specialist.
+Break the GOAL into 1-6 concrete, ordered steps. Prefer enabled available tools.
+This lead specialist usually needs: {catalog_hint(agent)}
+
+{team_charter}
 
 Available tools:
 {catalog}
