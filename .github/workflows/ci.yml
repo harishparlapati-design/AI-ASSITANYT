@@ -40,6 +40,9 @@ jobs:
       - name: Import every subsystem
         run: python tests/import_check.py
 
+      - name: Autonomous coding engine safety tests
+        run: python tests/autonomous_coder_test.py
+
       - name: Dashboard tests (deterministic, no model or hardware needed)
         run: python tests/dashboard_test.py
 
