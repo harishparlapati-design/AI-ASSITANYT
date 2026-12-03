@@ -27,11 +27,13 @@ def run():
         {"tool": "write_file"},
     ]
     steps = normalise_plan_steps(proposed, team)
-    check(len(steps) == 3, "only valid described steps should be retained")
+    check(len(steps) == 4, "described steps should be retained; entries without descriptions should be dropped")
     check(steps[0]["owner_role"] == "architect", "valid role assignment should survive")
     check(steps[1]["owner_role"] == "implementer", "implementation role should survive")
     check(steps[2]["owner_role"] == team["lead_specialist"],
           "unknown role must safely fall back to lead specialist")
+    check(steps[3]["owner_role"] == "security",
+          "valid security review role should remain assigned")
     check(all(step["owner_role"] in allowed for step in steps),
           "every plan role must exist in the selected team")
     check(steps[1]["args"] == {"path": "x.py"}, "valid tool args should be retained")
