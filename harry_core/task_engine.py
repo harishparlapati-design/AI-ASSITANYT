@@ -519,7 +519,14 @@ Memory context: {self._memory_context(task.title)}"""
             f"- {s['description']}: {str(s.get('result'))[:150]}"
             for s in task.steps if s.get("result")
         ) or "none yet"
-        prompt = f"""You are an autonomous agent EXECUTING one step of a task.
+        role_key = str(step.get("owner_role") or "general")
+        role = next((m for m in (task.team or {}).get("members", [])
+                     if isinstance(m, dict) and m.get("key") == role_key), {})
+        role_name = role.get("name") or "Assigned Specialist"
+        role_duty = role.get("responsibility") or "Complete the assigned step safely."
+        prompt = f"""You are Harry's {role_name}, the internal specialist assigned by Harry.
+Your responsibility: {role_duty}
+Harry remains the coordinator and final authority. Use the shared task context.
 Choose ONE action. If no tool is needed, reply with JSON {{"action": "answer", "content": "..."}}.
 If a tool is needed, reply with JSON {{"action": "tool", "tool": "name", "args": {{...}}}}.
 If the task is destructive/sensitive, reply {{"action": "confirm", "reason": "..."}} instead.
@@ -528,7 +535,9 @@ Tools:
 {registry.catalog()}
 
 Task: {task.title}
+Assigned specialist: {role_name} ({role_key})
 Step: {step['description']}
+Required verification: {step.get('verification') or 'Confirm the step result is correct.'}
 Language rule for user-visible answer content: {lang_rule}
 Previous step results: {prior}
 Memory: {self._memory_context(task.title + ' ' + step['description'])}"""
@@ -576,12 +585,17 @@ Memory: {self._memory_context(task.title + ' ' + step['description'])}"""
                 log.info("task %s evidence failed: %s", task.id, evidence)
                 return False
 
-        summary = [{"step": s["description"], "status": s["status"],
-                    "result": str(s.get("result"))[:400]} for s in task.steps]
+        summary = [{
+            "step": s["description"], "owner_role": s.get("owner_role", "general"),
+            "verification": s.get("verification", ""),
+            "status": s["status"], "result": str(s.get("result"))[:400],
+        } for s in task.steps]
         criteria = "".join(
             f"- {c}\n" for c in ((task.plan or {}).get("acceptance_criteria") or []))
         prompt = (
-            "You are verifying whether an autonomous agent accomplished a goal.\n"
+            "You are Harry's Verification Specialist. Harry is the coordinator "
+            "and retains final authority. Check each step's assigned verification "
+            "criterion against recorded evidence; do not invent successful outcomes.\n"
             f"GOAL: {task.title}\n"
             + (f"ACCEPTANCE CRITERIA:\n{criteria}" if criteria else "")
             + "STEP RESULTS: " + json.dumps(summary, ensure_ascii=False)[:2000] + "\n\n"
