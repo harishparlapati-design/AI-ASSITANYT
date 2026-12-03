@@ -82,6 +82,14 @@ class GeneratedCodeSafetyTests(unittest.TestCase):
         with self.assertRaises(autonomous_coder.CodeGenerationError):
             autonomous_coder.validate_generated_files(self.root, files)
 
+    def test_subprocess_import_is_rejected(self):
+        files = [
+            {"path": "harry_core/example_feature.py", "content": "import subprocess\n"},
+            {"path": "tests/example_test.py", "content": "assert True\n"},
+        ]
+        with self.assertRaises(autonomous_coder.CodeGenerationError):
+            autonomous_coder.validate_generated_files(self.root, files)
+
     def test_secret_shaped_value_is_rejected(self):
         files = [
             {"path": "harry_core/example_feature.py",
