@@ -84,7 +84,7 @@ class ConversationalUpgradeAuthorityTests(unittest.TestCase):
             "harry_core/security.py", "harry_core/config.py",
             "harry_core/devwork.py", "harry_core/autonomous_coder.py",
             "harry_core/selfdev.py", "harry_core/capabilities.py",
-            "harry_core/brain.py", "harry_core/intelligence.py",
+            "harry_core/llm.py", "harry_core/intelligence.py",
             "harry_core/events.py", "harry_core/tools.py",
             "harry_core/builtin_tools.py", "harry_core/task_engine.py",
         ):
@@ -93,8 +93,8 @@ class ConversationalUpgradeAuthorityTests(unittest.TestCase):
                     autonomous_coder._safe_relative_path(path)
 
     def test_coder_allows_regular_core_and_test_modules(self):
-        self.assertEqual(autonomous_coder._safe_relative_path("harry_core/brain.py"),
-                         "harry_core/brain.py")
+        self.assertEqual(autonomous_coder._safe_relative_path("harry_core/llm.py"),
+                         "harry_core/llm.py")
         self.assertEqual(autonomous_coder._safe_relative_path("tests/new_feature_test.py"),
                          "tests/new_feature_test.py")
 
