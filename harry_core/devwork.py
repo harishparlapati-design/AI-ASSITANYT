@@ -351,6 +351,11 @@ def request_approval(run_id, requested_by=None):
     store = admin.get_admin_store()
     current_state = store.approval_state(record.get("approval"), ACTION)
     if current_state in ("pending", "approved"):
+        # Recover a crash window where the approval row was created but the
+        # development-run record was not advanced from PROPOSED.
+        if record["status"] == PROPOSED:
+            record = _update(run_id, status=AWAITING_APPROVAL) or record
+            _log_event(run_id, "approval_reconciled", record.get("approval"))
         return {"ok": True, "approval": record.get("approval"),
                 "approval_status": current_state, "already_exists": True,
                 "run": record}
