@@ -26,8 +26,9 @@ MAX_TOTAL_BYTES = 220_000
 MAX_CONTEXT_CHARS = 58_000
 _ALLOWED_ROOTS = ("harry_core", "tests")
 _PROTECTED_NAMES = {
-    "admin.py", "accounts.py", "security.py", "admin_commands.py",
-    "auth.py", "sessions.py", "tenant.py", "capabilities.py",
+    "admin.py", "adminui.py", "accounts.py", "security.py", "admin_commands.py",
+    "auth.py", "sessions.py", "tenant.py", "capabilities.py", "config.py",
+    "logging_setup.py", "devwork.py", "autonomous_coder.py", "selfdev.py",
 }
 _FORBIDDEN_AST_CALLS = {"eval", "exec", "compile", "__import__"}
 _FORBIDDEN_IMPORTS = {"ctypes", "multiprocessing", "subprocess"}
@@ -230,19 +231,23 @@ def _verification_commands(record, changed):
     return commands
 
 
-def implement(run_id, actor=None):
-    """Generate, write, test and security-review an approved development run.
+def implement(run_id, actor=None, owner_authorized=False):
+    """Generate, test and review code in an isolated worktree.
 
-    This does not merge, push, deploy, or alter the active checkout. Activation
-    remains a separate explicit administrator action after the run is READY.
+    Normal EDITH runs still require a recorded approval. Conversational runs
+    may use the separate owner_authorized path, which devwork validates against
+    a live elevated administrator identity and enrolled MFA. Even then this
+    only commits the verified isolated branch: it never merges, pushes,
+    deploys, or replaces the running checkout.
     """
     record = devwork.get_run(run_id)
     if not record:
         return {"ok": False, "error": "unknown development run"}
-    if record.get("status") != devwork.AWAITING_APPROVAL:
-        return {"ok": False, "error": "request must be approved before Harry can write code"}
+    allowed_statuses = (devwork.AWAITING_APPROVAL, devwork.PROPOSED) if owner_authorized else (devwork.AWAITING_APPROVAL,)
+    if record.get("status") not in allowed_statuses:
+        return {"ok": False, "error": "run is not eligible for the requested implementation path"}
     try:
-        staged = devwork.start(run_id, actor=actor)
+        staged = devwork.start(run_id, actor=actor, owner_authorized=owner_authorized)
         if not staged.get("ok"):
             return staged
         worktree = staged["worktree"]
@@ -281,6 +286,12 @@ def implement(run_id, actor=None):
                     "review": review.get("review"), "run": devwork.get_run(run_id)}
         devwork._log_event(run_id, "ready_for_activation",
                            str(payload.get("summary") or "tests and security review passed"))
+        activation = None
+        if owner_authorized:
+            activation = devwork.activate(run_id, actor=actor, owner_authorized=True)
+            if not activation.get("ok"):
+                return {"ok": False, "error": "verification passed but isolated branch commit failed",
+                        "activation": activation, "run": devwork.get_run(run_id)}
         return {
             "ok": True,
             "summary": str(payload.get("summary") or "Harry generated the requested code")[:500],
@@ -288,7 +299,10 @@ def implement(run_id, actor=None):
             "checks": checks.get("checks") or [],
             "security": review.get("review"),
             "run": devwork.get_run(run_id),
-            "next": "Review the report, then explicitly activate the verified branch.",
+            "activation": activation,
+            "next": ("Verified changes committed on an isolated branch. Review and merge/push separately."
+                     if owner_authorized else
+                     "Review the report, then explicitly activate the verified branch."),
         }
     except Exception as exc:
         log.exception("autonomous coding failed for %s", run_id)
