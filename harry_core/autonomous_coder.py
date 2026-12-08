@@ -29,6 +29,8 @@ _PROTECTED_NAMES = {
     "admin.py", "adminui.py", "accounts.py", "security.py", "admin_commands.py",
     "auth.py", "sessions.py", "tenant.py", "capabilities.py", "config.py",
     "logging_setup.py", "devwork.py", "autonomous_coder.py", "selfdev.py",
+    "brain.py", "intelligence.py", "events.py", "tools.py", "builtin_tools.py",
+    "task_engine.py",
 }
 _FORBIDDEN_AST_CALLS = {"eval", "exec", "compile", "__import__"}
 _FORBIDDEN_IMPORTS = {"ctypes", "multiprocessing", "subprocess"}
