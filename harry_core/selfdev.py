@@ -310,18 +310,32 @@ def plan_plugin(request, name=None, code=None, description=None, permissions=Non
 
 
 def request_approval(upgrade_id, requested_by=None):
+    """Create or renew the approval record for a staged plugin.
+
+    A previous denied, expired, consumed, missing or mismatched approval must
+    not permanently strand an otherwise valid upgrade. A live pending/approved
+    record is reused so retries never create duplicate queue entries.
+    """
     from . import admin
     record = _find(upgrade_id)
     if not record:
         return {"ok": False, "error": "unknown upgrade"}
     if record["status"] != "awaiting_approval":
         return {"ok": False, "error": f"upgrade is {record['status']}, not awaiting approval"}
-    result = admin.get_admin_store().request_approval(
+    store = admin.get_admin_store()
+    state = store.approval_state(record.get("approval"), "activate_upgrade")
+    if state in ("pending", "approved"):
+        return {"ok": True, "id": record.get("approval"),
+                "status": state, "already_exists": True}
+    result = store.request_approval(
         "activate_upgrade", {"upgrade_id": upgrade_id, "name": record["name"]},
         risk=admin.HIGH, requested_by=requested_by,
         note=f"install plugin {record['name']}")
     if result.get("ok"):
-        _update(upgrade_id, approval=result["id"], history=record["history"] + ["approval_requested"])
+        _update(upgrade_id, approval=result["id"],
+                history=record["history"] + [
+                    "approval_renewed" if record.get("approval") else "approval_requested"])
+        result["renewed"] = bool(record.get("approval"))
     return result
 
 
@@ -339,9 +353,11 @@ def activate(upgrade_id, actor=None):
     if not record.get("approval"):
         return {"ok": False, "error": "this upgrade needs administrator approval first",
                 "needs_approval": True}
-    if not store.approved(record["approval"], "activate_upgrade"):
-        return {"ok": False, "error": "the approval is missing, denied or expired",
-                "needs_approval": True}
+    approval_state = store.approval_state(record.get("approval"), "activate_upgrade")
+    if approval_state != "approved":
+        return {"ok": False,
+                "error": f"the approval is {approval_state}; request or renew approval for this upgrade",
+                "approval_state": approval_state, "needs_approval": True}
     token = acquire(actor or "admin")
     if not token:
         return {"ok": False, "error": "another upgrade is in progress"}
