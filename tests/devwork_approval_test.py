@@ -116,9 +116,9 @@ class ApprovalStateTests(unittest.TestCase):
             updated.update(fields)
             return updated
 
-        with patch("harry_core.admin.get_admin_store", return_value=FakeStore()), \\
-             patch.object(devwork, "_find", return_value=record), \\
-             patch.object(devwork, "_update", side_effect=update), \\
+        with patch("harry_core.admin.get_admin_store", return_value=FakeStore()), \
+             patch.object(devwork, "_find", return_value=record), \
+             patch.object(devwork, "_update", side_effect=update), \
              patch.object(devwork, "_log_event"):
             result = devwork.request_approval("dev_recovery", requested_by="admin")
 
