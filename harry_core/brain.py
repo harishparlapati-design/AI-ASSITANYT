@@ -435,8 +435,10 @@ class Brain:
             return finish(admin_reply, "admin_command")
 
         # ---- conversational self-development ----
-        # A request to change Harry becomes a tracked development run with an
-        # approval gate; nothing in the running checkout is touched here.
+        # An ordinary chat message can request an upgrade. Implementation is
+        # automatic only inside a live, MFA-backed elevated owner session.
+        # The active checkout is never edited: generated changes live in an
+        # isolated worktree, pass tests/review, then become a branch commit.
         if understanding and understanding.get("intent") == intelligence.DEVELOPMENT:
             from . import devwork
             actor = None
@@ -448,13 +450,48 @@ class Brain:
             proposed = devwork.propose(text, requested_by=actor)
             if proposed.get("ok"):
                 record = proposed["run"]
-                answer = devwork.summary_for_chat(record, human)
+                if actor:
+                    try:
+                        devwork.require_conversational_upgrade_authority(actor)
+                        from .autonomous_coder import implement
+                        result = implement(record["id"], actor=actor,
+                                           owner_authorized=True)
+                        if result.get("ok"):
+                            run = result.get("run") or {}
+                            activation = result.get("activation") or {}
+                            answer = (
+                                f"Harry's upgrade passed its checks and security review. "
+                                f"Changed files: {', '.join(result.get('files') or [])}. "
+                                f"Committed on isolated branch {activation.get('branch') or run.get('branch') or 'unknown'} "
+                                f"(commit {activation.get('commit') or run.get('commit') or 'not recorded'}). "
+                                "The running installation was not overwritten; merge/push and restart remain separate owner actions."
+                            )
+                            events.emit("development_completed",
+                                        {"run_id": record["id"], "status": run.get("status"),
+                                         "branch": run.get("branch"), "commit": run.get("commit")})
+                        else:
+                            answer = (
+                                f"I created development run {record['id']} but could not complete it safely: "
+                                f"{result.get('error') or 'verification failed'}. "
+                                "The active installation was not changed. Review the run report in EDITH."
+                            )
+                    except Exception as exc:
+                        answer = (
+                            f"I created development run {record['id']}, but autonomous implementation is locked: "
+                            f"{type(exc).__name__}: {exc}. Sign in at /admin, enter your password and authenticator code, "
+                            "then repeat the request. No code was staged."
+                        )
+                else:
+                    answer = devwork.summary_for_chat(record, human) + (
+                        " To let Harry implement upgrades directly from chat, first sign in at /admin, "
+                        "enrol MFA in Security, and enter Admin mode with your password and authenticator code. "
+                        "A chat message alone never grants authority."
+                    )
                 if pipeline_run:
                     intelligence.add_stage(pipeline_run, "plan",
                                            f"development run {record['id']}")
                 events.emit("development_proposed",
-                            {"run_id": record["id"],
-                             "status": record["status"]})
+                            {"run_id": record["id"], "status": record["status"]})
             else:
                 answer = ("I could not open a development run: "
                           + str(proposed.get("error") or "unknown error"))
