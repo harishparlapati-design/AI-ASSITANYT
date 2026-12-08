@@ -19,6 +19,13 @@ class ApprovalStateTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
+    def test_context_managed_connections_close_the_database_handle(self):
+        connection = self.store._connect()
+        with connection as db:
+            self.assertEqual(db.execute("SELECT 1").fetchone()[0], 1)
+        with self.assertRaises(self.store._sqlite.ProgrammingError):
+            connection.execute("SELECT 1")
+
     def test_missing_pending_approved_denied_expired_and_used_states(self):
         self.assertEqual(self.store.approval_state(None, devwork.ACTION), "missing")
         pending = self.store.request_approval(devwork.ACTION, {"run_id": "dev_a"})
