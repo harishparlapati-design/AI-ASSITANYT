@@ -58,8 +58,20 @@ class AdminStore:
         self._init()
 
     def _connect(self):
-        connection = self._sqlite.connect(self.path, timeout=10)
-        connection.row_factory = self._sqlite.Row
+        sqlite = self._sqlite
+
+        class ClosingConnection(sqlite.Connection):
+            def __exit__(self, exc_type, exc_value, traceback):
+                try:
+                    return super().__exit__(exc_type, exc_value, traceback)
+                finally:
+                    # sqlite3's context manager commits/rolls back but does not
+                    # close the handle. Close it here to avoid leaked DB handles
+                    # and Windows file-lock failures in long-running sessions.
+                    self.close()
+
+        connection = sqlite.connect(self.path, timeout=10, factory=ClosingConnection)
+        connection.row_factory = sqlite.Row
         return connection
 
     def _init(self):
