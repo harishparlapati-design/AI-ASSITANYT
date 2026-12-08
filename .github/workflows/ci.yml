@@ -52,6 +52,9 @@ jobs:
       - name: Self-development approval recovery tests
         run: python tests/devwork_approval_test.py
 
+      - name: Plugin upgrade approval recovery tests
+        run: python tests/selfdev_approval_recovery_test.py
+
       - name: Dashboard tests (deterministic, no model or hardware needed)
         run: python tests/dashboard_test.py
 
