@@ -77,6 +77,12 @@ FORBIDDEN_PATHS = (
     "harry_core/capabilities.py",
     "harry_core/config.py",
     "harry_core/logging_setup.py",
+    "harry_core/brain.py",
+    "harry_core/intelligence.py",
+    "harry_core/events.py",
+    "harry_core/tools.py",
+    "harry_core/builtin_tools.py",
+    "harry_core/task_engine.py",
 )
 
 _SECRET_PATTERNS = (
