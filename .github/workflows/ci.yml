@@ -49,6 +49,9 @@ jobs:
       - name: Team task-plan tests
         run: python tests/team_plan_test.py
 
+      - name: Self-development approval recovery tests
+        run: python tests/devwork_approval_test.py
+
       - name: Dashboard tests (deterministic, no model or hardware needed)
         run: python tests/dashboard_test.py
 
