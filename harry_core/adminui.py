@@ -465,7 +465,7 @@ async function loadApprovals(){
 async function decide(id,approve){
   try{await api('/api/admin/approvals/'+encodeURIComponent(id),{method:'POST',body:{approve}});}
   catch(e){alert(e.message);}
-  loadApprovals();loadUpgrades();
+  loadApprovals();loadUpgrades();loadEdith();
 }
 
 async function loadAudit(){
@@ -664,12 +664,21 @@ function renderBrainRuns(b){
     '">'+esc(r.status||'—')+'</td><td>'+(r.ms==null?'—':esc(r.ms))+'</td></tr>').join('')+'</table>';
 }
 function devActions(r){
-  const id=r.id;
+  const id=r.id, state=r.approval_state||'unknown';
   const btn=(label,call,cls)=>'<button class="'+(cls||'')+'" onclick="devAction(\''+id+'\',\''+call+'\')">'+label+'</button>';
+  const renew=['missing','denied','expired','used','action_mismatch','invalid','unknown'].includes(state);
   if(r.status==='proposed')return btn('Request approval','request');
-  if(r.status==='awaiting_approval')return btn('Implement with Harry','implement','primary')+btn('Stage only','start');
+  if(r.status==='awaiting_approval'){
+    if(state==='approved')return '<span class="ok">Approved</span> '+btn('Implement with Harry','implement','primary');
+    if(state==='pending')return '<span class="warn">Approval pending — approve it in Approvals</span>';
+    return '<span class="bad">Approval '+esc(state)+'</span> '+(renew?btn('Request / renew approval','request'):'');
+  }
   if(r.status==='implementing')return btn('Run checks','checks','primary')+btn('Rollback','rollback','danger');
-  if(r.status==='ready')return btn('Activate','activate','primary')+btn('Rollback','rollback','danger');
+  if(r.status==='ready'){
+    if(state==='approved')return btn('Activate','activate','primary')+btn('Rollback','rollback','danger');
+    if(state==='pending')return '<span class="warn">Activation approval pending — approve it in Approvals</span> '+btn('Rollback','rollback','danger');
+    return '<span class="bad">Approval '+esc(state)+'</span> '+(renew?btn('Request / renew approval','request'):'')+btn('Rollback','rollback','danger');
+  }
   if(r.status==='failed')return btn('Rollback','rollback','danger');
   return '<span class="muted">no action</span>';
 }
@@ -1927,7 +1936,13 @@ def install(app):
     @admin_required
     def admin_devwork_list():
         from . import devwork
-        return jsonify({"runs": [_scrub_tree(r) for r in devwork.list_runs(40)]})
+        store = admin.get_admin_store()
+        runs = []
+        for record in devwork.list_runs(40):
+            item = dict(record)
+            item["approval_state"] = store.approval_state(item.get("approval"), devwork.ACTION)
+            runs.append(_scrub_tree(item))
+        return jsonify({"runs": runs})
 
     @app.post("/api/admin/devwork/propose")
     @admin_required
@@ -1954,7 +1969,10 @@ def install(app):
         record = devwork.get_run(run_id)
         if not record:
             return jsonify({"error": "unknown development run"}), 404
-        return jsonify({"run": _scrub_tree(record),
+        item = dict(record)
+        item["approval_state"] = admin.get_admin_store().approval_state(
+            item.get("approval"), devwork.ACTION)
+        return jsonify({"run": _scrub_tree(item),
                         "report": _scrub_tree(devwork.report(run_id))})
 
     @app.post("/api/admin/devwork/<run_id>/<action>")
