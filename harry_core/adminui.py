@@ -665,7 +665,7 @@ function renderBrainRuns(b){
 }
 function devActions(r){
   const id=r.id, state=r.approval_state||'unknown';
-  const btn=(label,call,cls)=>'<button class="'+(cls||'')+'" onclick="devAction(\''+id+'\\',\\''+call+'\\')">'+label+'</button>';
+  const btn=(label,call,cls)=>'<button class="'+(cls||'')+'" onclick="devAction(\''+id+'\',\''+call+'\')">'+label+'</button>';
   const renew=['missing','denied','expired','used','action_mismatch','invalid','unknown'].includes(state);
   if(r.status==='proposed')return btn('Request approval','request');
   if(r.status==='awaiting_approval'){
