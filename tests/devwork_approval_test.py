@@ -37,9 +37,13 @@ class ApprovalStateTests(unittest.TestCase):
         self.assertEqual(self.store.approval_state(denied["id"], devwork.ACTION), "denied")
 
         expired = self.store.request_approval(devwork.ACTION, {"run_id": "dev_d"})
-        with self.store._connect() as db:
+        db = self.store._connect()
+        try:
             db.execute("UPDATE approvals SET expires=? WHERE id=?",
                        (time.time() - 1, expired["id"]))
+            db.commit()
+        finally:
+            db.close()
         self.assertEqual(self.store.approval_state(expired["id"], devwork.ACTION), "expired")
 
     def test_request_approval_renews_denied_or_expired_approval(self):
