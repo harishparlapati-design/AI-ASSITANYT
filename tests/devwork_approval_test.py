@@ -100,5 +100,33 @@ class ApprovalStateTests(unittest.TestCase):
         self.assertEqual(result["approval_status"], "pending")
 
 
+    def test_existing_approval_reconciles_proposed_run_after_partial_write(self):
+        class FakeStore:
+            def approval_state(self, approval_id, action):
+                return "pending"
+
+            def request_approval(self, *args, **kwargs):
+                raise AssertionError("an existing pending approval must be reused")
+
+        record = {"id": "dev_recovery", "request": "Add a feature",
+                  "status": devwork.PROPOSED, "approval": "ap_existing"}
+        updated = dict(record)
+
+        def update(_run_id, **fields):
+            updated.update(fields)
+            return updated
+
+        with patch("harry_core.admin.get_admin_store", return_value=FakeStore()), \\
+             patch.object(devwork, "_find", return_value=record), \\
+             patch.object(devwork, "_update", side_effect=update), \\
+             patch.object(devwork, "_log_event"):
+            result = devwork.request_approval("dev_recovery", requested_by="admin")
+
+        self.assertTrue(result["ok"])
+        self.assertTrue(result["already_exists"])
+        self.assertEqual(result["approval_status"], "pending")
+        self.assertEqual(updated["status"], devwork.AWAITING_APPROVAL)
+        self.assertEqual(result["run"]["status"], devwork.AWAITING_APPROVAL)
+
 if __name__ == "__main__":
     unittest.main()
