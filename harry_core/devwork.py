@@ -340,22 +340,33 @@ def propose(request, requested_by=None, analysis=None):
 
 
 def request_approval(run_id, requested_by=None):
-    """Put the run in the administrator approval queue."""
+    """Request or renew approval without duplicating a live pending/approved record."""
     from . import admin
     record = _find(run_id)
     if not record:
         return {"ok": False, "error": "unknown development run"}
-    if record["status"] != PROPOSED:
-        return {"ok": False, "error": f"run is {record['status']}, not proposed"}
-    result = admin.get_admin_store().request_approval(
+    if record["status"] not in (PROPOSED, AWAITING_APPROVAL, READY):
+        return {"ok": False, "error": f"run is {record['status']}; approval cannot be renewed now"}
+
+    store = admin.get_admin_store()
+    current_state = store.approval_state(record.get("approval"), ACTION)
+    if current_state in ("pending", "approved"):
+        return {"ok": True, "approval": record.get("approval"),
+                "approval_status": current_state, "already_exists": True,
+                "run": record}
+
+    result = store.request_approval(
         ACTION, {"run_id": run_id, "request": record["request"]},
         risk=admin.HIGH, requested_by=requested_by,
         note=f"self-development: {record['request'][:120]}")
     if not result.get("ok"):
         return result
-    _update(run_id, status=AWAITING_APPROVAL, approval=result["id"])
-    _log_event(run_id, "approval_requested", result["id"])
-    return {"ok": True, "approval": result["id"], "run": _find(run_id)}
+    _update(run_id, status=AWAITING_APPROVAL if record["status"] != READY else READY,
+            approval=result["id"])
+    _log_event(run_id, "approval_renewed" if record.get("approval") else
+               "approval_requested", result["id"])
+    return {"ok": True, "approval": result["id"], "approval_status": "pending",
+            "renewed": bool(record.get("approval")), "run": _find(run_id)}
 
 
 def start(run_id, actor=None, requested_by=None):
@@ -371,9 +382,11 @@ def start(run_id, actor=None, requested_by=None):
         return {"ok": False, "error": "this run still needs administrator approval",
                 "needs_approval": True}
     store = admin.get_admin_store()
-    if not record.get("approval") or not store.approved(record["approval"], ACTION):
-        return {"ok": False, "error": "the approval is missing, denied or expired",
-                "needs_approval": True}
+    approval_state = store.approval_state(record.get("approval"), ACTION)
+    if approval_state != "approved":
+        return {"ok": False,
+                "error": f"self-development approval is {approval_state}; request or renew approval in EDITH",
+                "approval_state": approval_state, "needs_approval": True}
     repo = repo_root()
     if not repo:
         _update(run_id, status=BLOCKED,
@@ -548,9 +561,11 @@ def activate(run_id, actor=None):
                 "error": f"run is {record['status']}; it must pass checks and "
                          "security review first"}
     store = admin.get_admin_store()
-    if not record.get("approval") or not store.approved(record["approval"], ACTION):
-        return {"ok": False, "error": "the approval is no longer valid",
-                "needs_approval": True}
+    approval_state = store.approval_state(record.get("approval"), ACTION)
+    if approval_state != "approved":
+        return {"ok": False,
+                "error": f"self-development approval is {approval_state}; request or renew approval in EDITH",
+                "approval_state": approval_state, "needs_approval": True}
     worktree = record["worktree"]
     added = _git(["add", "-A"], cwd=worktree)
     if not added["ok"]:
