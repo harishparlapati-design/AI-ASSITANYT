@@ -68,8 +68,21 @@ STATUSES = (PROPOSED, AWAITING_APPROVAL, APPROVED, STAGING, IMPLEMENTING,
 FORBIDDEN_PATHS = (
     "harry_core/security.py",
     "harry_core/admin.py",
+    "harry_core/adminui.py",
     "harry_core/accounts.py",
     "harry_core/admin_commands.py",
+    "harry_core/devwork.py",
+    "harry_core/autonomous_coder.py",
+    "harry_core/selfdev.py",
+    "harry_core/capabilities.py",
+    "harry_core/config.py",
+    "harry_core/logging_setup.py",
+    "harry_core/brain.py",
+    "harry_core/intelligence.py",
+    "harry_core/events.py",
+    "harry_core/tools.py",
+    "harry_core/builtin_tools.py",
+    "harry_core/task_engine.py",
 )
 
 _SECRET_PATTERNS = (
@@ -300,6 +313,30 @@ def build_plan(request, analysis=None):
     }
 
 
+# ---------------------------------------------------------------- owner authorization
+
+def require_conversational_upgrade_authority(actor):
+    """Require a live elevated administrator session with MFA enrolled.
+
+    Chat wording is never proof of identity. The web layer establishes this
+    context only after password verification and, when enrolled, TOTP
+    verification. For autonomous code changes we additionally require MFA to
+    be enrolled, so a password-only admin session is insufficient.
+    """
+    from . import admin
+    info = admin.require_admin("autonomous conversational self-development")
+    user_id = str(info.get("user_id") or "")
+    if not user_id or str(actor or "") != user_id:
+        raise admin.AdminRequired("the elevated administrator identity does not match")
+    store = admin.get_admin_store()
+    if not store.is_admin(user_id):
+        raise admin.AdminRequired("the account is no longer an administrator")
+    if not store.totp_required(user_id):
+        raise admin.AdminRequired(
+            "enrol an authenticator (MFA) before using autonomous code upgrades")
+    return info
+
+
 # --------------------------------------------------------------------- lifecycle
 
 def propose(request, requested_by=None, analysis=None):
@@ -374,24 +411,26 @@ def request_approval(run_id, requested_by=None):
             "renewed": bool(record.get("approval")), "run": _find(run_id)}
 
 
-def start(run_id, actor=None, requested_by=None):
-    """Stage an isolated worktree after the approval is genuinely approved."""
+def start(run_id, actor=None, requested_by=None, owner_authorized=False):
+    """Stage an isolated worktree after approval or verified owner authorization."""
     from . import admin
     record = _find(run_id)
     if not record:
         return {"ok": False, "error": "unknown development run"}
     if record["status"] not in (AWAITING_APPROVAL, PROPOSED):
         return {"ok": False, "error": f"run is {record['status']}"}
-    if record["status"] == PROPOSED:
-        # Nothing may be staged without an approval record.
-        return {"ok": False, "error": "this run still needs administrator approval",
-                "needs_approval": True}
     store = admin.get_admin_store()
-    approval_state = store.approval_state(record.get("approval"), ACTION)
-    if approval_state != "approved":
-        return {"ok": False,
-                "error": f"self-development approval is {approval_state}; request or renew approval in EDITH",
-                "approval_state": approval_state, "needs_approval": True}
+    if owner_authorized:
+        require_conversational_upgrade_authority(actor)
+    else:
+        if record["status"] == PROPOSED:
+            return {"ok": False, "error": "this run still needs administrator approval",
+                    "needs_approval": True}
+        approval_state = store.approval_state(record.get("approval"), ACTION)
+        if approval_state != "approved":
+            return {"ok": False,
+                    "error": f"self-development approval is {approval_state}; request or renew approval in EDITH",
+                    "approval_state": approval_state, "needs_approval": True}
     repo = repo_root()
     if not repo:
         _update(run_id, status=BLOCKED,
@@ -553,8 +592,12 @@ def security_review(run_id):
     return {"ok": review["ok"], "review": review, "run": _find(run_id)}
 
 
-def activate(run_id, actor=None):
-    """Commit the staged branch. Never merges, never pushes."""
+def activate(run_id, actor=None, owner_authorized=False):
+    """Commit the staged branch after approval or verified owner authorization.
+
+    This only creates a commit on the isolated development branch. It never
+    merges, pushes, deploys, or replaces the running checkout.
+    """
     from . import admin
     record = _find(run_id)
     if not record:
@@ -566,11 +609,14 @@ def activate(run_id, actor=None):
                 "error": f"run is {record['status']}; it must pass checks and "
                          "security review first"}
     store = admin.get_admin_store()
-    approval_state = store.approval_state(record.get("approval"), ACTION)
-    if approval_state != "approved":
-        return {"ok": False,
-                "error": f"self-development approval is {approval_state}; request or renew approval in EDITH",
-                "approval_state": approval_state, "needs_approval": True}
+    if owner_authorized:
+        require_conversational_upgrade_authority(actor)
+    else:
+        approval_state = store.approval_state(record.get("approval"), ACTION)
+        if approval_state != "approved":
+            return {"ok": False,
+                    "error": f"self-development approval is {approval_state}; request or renew approval in EDITH",
+                    "approval_state": approval_state, "needs_approval": True}
     worktree = record["worktree"]
     added = _git(["add", "-A"], cwd=worktree)
     if not added["ok"]:

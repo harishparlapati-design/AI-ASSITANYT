@@ -54,6 +54,8 @@ jobs:
 
       - name: Plugin upgrade approval recovery tests
         run: python tests/selfdev_approval_recovery_test.py
+      - name: MFA-backed conversational autonomous upgrade tests
+        run: python tests/conversational_autoupgrade_test.py
 
       - name: Dashboard tests (deterministic, no model or hardware needed)
         run: python tests/dashboard_test.py
