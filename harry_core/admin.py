@@ -362,13 +362,32 @@ class AdminStore:
             out.append(item)
         return out
 
-    def approved(self, approval_id, action):
-        """True when an approval exists, is approved, unexpired and for action."""
+    def approval_state(self, approval_id, action):
+        """Return the precise state of an approval without treating stale rows as valid."""
+        if not approval_id:
+            return "missing"
         with self._lock, self._connect() as db:
             row = db.execute("SELECT * FROM approvals WHERE id=?",
-                             (str(approval_id or ""),)).fetchone()
-        return bool(row and row["status"] == "approved" and row["expires"] > time.time()
-                    and row["action"] == action)
+                             (str(approval_id),)).fetchone()
+        if not row:
+            return "missing"
+        if row["action"] != action:
+            return "action_mismatch"
+        if row["used_at"] is not None:
+            return "used"
+        if row["expires"] <= time.time():
+            return "expired"
+        if row["status"] == "approved":
+            return "approved"
+        if row["status"] == "pending":
+            return "pending"
+        if row["status"] in ("denied", "expired"):
+            return row["status"]
+        return "invalid"
+
+    def approved(self, approval_id, action):
+        """True only for a matching, approved, unexpired and unused approval."""
+        return self.approval_state(approval_id, action) == "approved"
 
     def find_approved(self, action, match=None):
         """Latest approved, unexpired, unused approval whose payload matches.
