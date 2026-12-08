@@ -667,9 +667,9 @@ function devActions(r){
   const id=r.id;
   const btn=(label,call,cls)=>'<button class="'+(cls||'')+'" onclick="devAction(\''+id+'\',\''+call+'\')">'+label+'</button>';
   if(r.status==='proposed')return btn('Request approval','request');
-  if(r.status==='awaiting_approval')return btn('Implement with Harry','implement','primary')+btn('Stage only','start');
+  if(r.status==='awaiting_approval')return btn('Request / renew approval','request')+btn('Implement with Harry','implement','primary')+btn('Stage only','start');
   if(r.status==='implementing')return btn('Run checks','checks','primary')+btn('Rollback','rollback','danger');
-  if(r.status==='ready')return btn('Activate','activate','primary')+btn('Rollback','rollback','danger');
+  if(r.status==='ready')return btn('Request / renew approval','request')+btn('Activate','activate','primary')+btn('Rollback','rollback','danger');
   if(r.status==='failed')return btn('Rollback','rollback','danger');
   return '<span class="muted">no action</span>';
 }
