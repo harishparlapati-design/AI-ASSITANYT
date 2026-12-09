@@ -5,23 +5,76 @@
 </style></head><body><main>
 <header><div class="logo">అ</div><div><h1>Mana Telugu Voice Studio</h1><p>Free Telugu + English text reader</p></div></header>
 <section class="card"><h2>1. Add your text / మీ టెక్స్ట్</h2><label>Text language</label><select id="mode"><option value="auto">Auto detect</option><option value="te">Telugu script</option><option value="en">English / Roman Telugu</option></select><label>Paste text or choose a TXT file</label><textarea id="txt" placeholder="ఇక్కడ మీ text paste చేయండి…"></textarea><label class="file">Choose TXT file <input id="file" type="file" accept=".txt,text/plain" hidden></label><div id="count" class="hint">0 words</div></section>
-<section class="card"><h2>2. Voice settings / గొంతు</h2><label>Voice type</label><select id="gender"><option value="female">Female voices</option><option value="all">All available voices</option></select><label>Available voice</label><select id="voice"></select><div class="row"><div><label>Speaking style</label><select id="style"><option value="normal">Natural</option><option value="smooth">Smooth / soft</option></select></div><div><label>Emotion style</label><select id="emotion"><option value="1,1">Normal</option><option value="1.08,1.12">Happy</option><option value=".88,.94">Calm / soft</option><option value="1.12,1.2">Excited</option></select></div></div><label>Speed</label><select id="rate"><option value=".8">Slow</option><option value="1" selected>Normal</option><option value="1.15">Fast</option></select><div id="status" class="status">Checking voices…</div><button class="alt" id="test">Test voice</button><button class="alt" id="refresh">Refresh voices</button></section>
+<section class="card"><h2>2. Voice settings / గొంతు</h2><label>Voice type</label><select id="gender"><option value="all" selected>All available voices</option><option value="female">Female voices (name-based filter)</option></select><label>Available voice</label><select id="voice"></select><div class="row"><div><label>Speaking style</label><select id="style"><option value="normal">Natural</option><option value="smooth">Smooth / soft</option></select></div><div><label>Emotion style</label><select id="emotion"><option value="1,1">Normal</option><option value="1.08,1.12">Happy</option><option value=".88,.94">Calm / soft</option><option value="1.12,1.2">Excited</option></select></div></div><label>Speed</label><select id="rate"><option value=".8">Slow</option><option value="1" selected>Normal</option><option value="1.15">Fast</option></select><div id="status" class="status">Checking voices…</div><button class="alt" id="test">Test voice</button><button class="alt" id="refresh">Refresh voices</button></section>
 <section class="card"><h2>3. Listen / Playback</h2><button id="play">▶ Play</button><button class="alt" id="pause">Pause</button><button class="alt" id="resume">Resume</button><button class="stop" id="stop">Stop</button><label>Move through the text</label><input id="seek" type="range" min="0" max="0" value="0"><div id="seeklabel" class="hint">0 / 0 sections</div><div id="playstatus" class="status">Ready</div></section>
 <section class="card"><h2>Important</h2><p class="hint">Female voice options are detected from voices installed on your Android device; the app cannot create extra Telugu voices itself. Smooth style adjusts speed and pitch where supported. Install additional Telugu voices in Android Text-to-speech settings to expand the list. MP3 export and natural Roman Telugu conversion are not included yet.</p></section>
 </main><script>
-const $=id=>document.getElementById(id);let voices=[],parts=[],at=0,playing=false;
-function female(v){return /female|woman|girl|kalpana|heera|swara|priya|ananya|samantha|lekha/i.test(v.name||'')}
-function load(){voices=speechSynthesis.getVoices();renderVoices()}
-function renderVoices(){const tel=voices.filter(v=>(v.lang||'').toLowerCase().startsWith('te'));const base=tel.length?tel:voices;let list=$('gender').value==='female'?base.filter(female):base;if(!list.length)list=base;$('voice').innerHTML='';list.forEach(v=>{let o=document.createElement('option');o.value=v.name;o.textContent=v.name+' ('+v.lang+')'+(female(v)?' · likely female':'');$('voice').append(o)});const fem=base.filter(female).length;$('status').textContent=(tel.length?tel.length+' Telugu voice(s)':'No Telugu voice detected')+' · '+fem+' voice(s) identified as likely female. Names are estimates; availability depends on your phone TTS engine.'}
-speechSynthesis.onvoiceschanged=load;load();$('refresh').onclick=load;$('gender').onchange=renderVoices;
-$('file').onchange=async e=>{let f=e.target.files[0];if(f){$('txt').value=await f.text();count()}};$('txt').oninput=count;function count(){$('count').textContent=$('txt').value.trim().split(/\s+/).filter(Boolean).length+' words'}
-function makeParts(){parts=$('txt').value.split(/(?<=[.!?।])\s+/).filter(x=>x.trim());$('seek').max=Math.max(0,parts.length-1);$('seek').value=0;at=0;updateSeek()}
-function updateSeek(){$('seek').value=at;$('seeklabel').textContent=(parts.length?Math.min(at+1,parts.length):0)+' / '+parts.length+' sections'}
-function speak(text,done){let u=new SpeechSynthesisUtterance(text);u.lang=/[\u0C00-\u0C7F]/.test(text)?'te-IN':'en-IN';u.voice=voices.find(v=>v.name===$('voice').value)||null;let [er,ep]=$('emotion').value.split(',').map(Number);const smooth=$('style').value==='smooth';u.rate=Number($('rate').value)*er*(smooth?.88:1);u.pitch=ep*(smooth?.96:1);u.onend=done;u.onerror=done;speechSynthesis.speak(u)}
-function next(){if(!playing)return;if(at>=parts.length){playing=false;$('playstatus').textContent='Finished';updateSeek();return}const n=at+1;speak(parts[at],()=>{if(!playing)return;at++;updateSeek();next()});$('playstatus').textContent='Playing section '+n+' of '+parts.length;updateSeek()}
-$('play').onclick=()=>{speechSynthesis.cancel();makeParts();if(!parts.length){$('playstatus').textContent='Add text first';return}playing=true;next()};
-$('seek').oninput=()=>{const wasPlaying=playing;at=Number($('seek').value);updateSeek();if(wasPlaying){speechSynthesis.cancel();playing=true;next()}else $('playstatus').textContent='Moved to section '+(at+1)};
-$('pause').onclick=()=>{speechSynthesis.pause();$('playstatus').textContent='Paused'};$('resume').onclick=()=>{speechSynthesis.resume();playing=true;$('playstatus').textContent='Resumed'};
-$('stop').onclick=()=>{playing=false;speechSynthesis.cancel();$('playstatus').textContent='Stopped'};
-$('test').onclick=()=>{playing=false;speechSynthesis.cancel();speak('నమస్కారం. తెలుగు వాయిస్ పరీక్ష.',()=>{})};
+const $=id=>document.getElementById(id);
+let voices=[],parts=[],at=0,playing=false,nativeReady=false,nativePending=null;
+function female(v){return /female|woman|girl|kalpana|heera|swara|priya|ananya|samantha|lekha/i.test(v.name||'');}
+function renderVoices(){
+  const sorted=[...voices].sort((a,b)=>((a.lang||'').toLowerCase().startsWith('te')?0:1)-((b.lang||'').toLowerCase().startsWith('te')?0:1));
+  const list=$('gender').value==='female'?sorted.filter(female):sorted;
+  const select=$('voice');select.innerHTML='';
+  if(!list.length){const o=document.createElement('option');o.textContent='No matching voices found';o.value='';select.append(o);}
+  list.forEach(v=>{const o=document.createElement('option');o.value=v.name;o.textContent=v.name+' ('+v.lang+')'+(female(v)?' · likely female':'');select.append(o);});
+  const tel=voices.filter(v=>(v.lang||'').toLowerCase().startsWith('te')).length;
+  const fem=voices.filter(female).length;
+  $('status').textContent=(nativeReady?'Android TTS connected · ':'')+voices.length+' voice(s) available · '+tel+' Telugu voice(s) · '+fem+' likely female by name. '+(list.length?'Select a voice and tap Test voice.':'No names matched the female filter; choose All available voices.');
+}
+function loadVoices(){
+  try{
+    if(window.AndroidTTS){nativeReady=true;voices=JSON.parse(AndroidTTS.getVoicesJson()||'[]');}
+    else if(window.speechSynthesis){voices=window.speechSynthesis.getVoices();}
+    else voices=[];
+  }catch(e){voices=[];$('status').textContent='Could not read voices: '+e.message;}
+  renderVoices();
+}
+window.nativeTtsReady=()=>{nativeReady=true;loadVoices();};
+window.nativeSpeechDone=()=>{if(nativePending){const cb=nativePending;nativePending=null;cb();}};
+window.nativeTtsLanguageMissing=()=>{$('playstatus').textContent='This phone does not have the selected language voice installed.';};
+if(window.speechSynthesis)window.speechSynthesis.onvoiceschanged=loadVoices;
+$('refresh').onclick=loadVoices;
+$('gender').onchange=renderVoices;
+loadVoices();
+$('file').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(f){$('txt').value=await f.text();count();}};
+$('txt').addEventListener('input',count);
+$('txt').addEventListener('paste',()=>setTimeout(count,100));
+$('txt').addEventListener('change',count);
+$('txt').addEventListener('keyup',count);
+function count(){const s=$('txt').value.trim();const n=s?s.split(/\s+/u).filter(Boolean).length:0;$('count').textContent=n.toLocaleString()+' words';}
+count();
+function makeParts(){
+  parts=$('txt').value.split(/(?<=[.!?।])\s+/u).filter(x=>x.trim());
+  $('seek').max=Math.max(0,parts.length-1);at=0;updateSeek();
+}
+function updateSeek(){$('seek').value=at;$('seeklabel').textContent=(parts.length?Math.min(at+1,parts.length):0)+' / '+parts.length+' sections';}
+function speak(text,done){
+  const [er,ep]=$('emotion').value.split(',').map(Number);
+  const smooth=$('style').value==='smooth';
+  const rate=Number($('rate').value)*er*(smooth?.88:1),pitch=ep*(smooth?.96:1);
+  const lang=/[\u0C00-\u0C7F]/.test(text)?'te':'en';
+  if(window.AndroidTTS){
+    nativePending=done;
+    const ok=AndroidTTS.speak(text,lang,$('voice').value,rate,pitch);
+    if(!ok){nativePending=null;$('playstatus').textContent='Android TTS is not ready. Tap Refresh voices.';done();}
+  }else if(window.speechSynthesis){
+    const u=new SpeechSynthesisUtterance(text);u.lang=lang==='te'?'te-IN':'en-IN';
+    u.voice=voices.find(v=>v.name===$('voice').value)||null;u.rate=rate;u.pitch=pitch;
+    u.onend=done;u.onerror=done;window.speechSynthesis.speak(u);
+  }else{$('playstatus').textContent='Text-to-speech is not supported on this device.';done();}
+}
+function cancelSpeech(){if(window.AndroidTTS)AndroidTTS.stop();else if(window.speechSynthesis)window.speechSynthesis.cancel();nativePending=null;}
+function next(){
+  if(!playing)return;
+  if(at>=parts.length){playing=false;$('playstatus').textContent='Finished';updateSeek();return;}
+  const n=at+1;speak(parts[at],()=>{if(!playing)return;at++;updateSeek();next();});
+  $('playstatus').textContent='Playing section '+n+' of '+parts.length;updateSeek();
+}
+$('play').onclick=()=>{cancelSpeech();makeParts();if(!parts.length){$('playstatus').textContent='Paste or import text first.';return;}playing=true;next();};
+$('seek').oninput=()=>{const wasPlaying=playing;at=Number($('seek').value);updateSeek();if(wasPlaying){cancelSpeech();playing=true;next();}else $('playstatus').textContent='Moved to section '+(at+1);};
+$('pause').onclick=()=>{if(window.AndroidTTS){playing=false;cancelSpeech();$('playstatus').textContent='Paused at the start of the current section. Resume restarts this section.';}else{window.speechSynthesis.pause();$('playstatus').textContent='Paused';}};
+$('resume').onclick=()=>{if(window.AndroidTTS){if(parts.length){playing=true;next();}}else{window.speechSynthesis.resume();playing=true;$('playstatus').textContent='Resumed';}};
+$('stop').onclick=()=>{playing=false;cancelSpeech();$('playstatus').textContent='Stopped';};
+$('test').onclick=()=>{playing=false;cancelSpeech();speak('నమస్కారం. తెలుగు వాయిస్ పరీక్ష.',()=>{});};
 </script></body></html>
