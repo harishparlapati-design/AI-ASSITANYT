@@ -15,8 +15,9 @@ let voices=[],parts=[],at=0,playing=false,nativeReady=false,nativePending=null,p
 const STORE='manaTeluguVoiceStudioLastPosition';
 function isFemale(v){return /female|woman|girl|kalpana|heera|swara|priya|ananya|samantha|lekha|veena|kavya/i.test((v.name||'')+' '+(v.gender||''));}
 function isTelugu(v){return /^te/i.test(v.lang||'');}
-function voiceFor(gender){
- const list=[...voices].sort((a,b)=>(isTelugu(b)?1:0)-(isTelugu(a)?1:0));
+function voiceFor(gender,lang){
+ const matching=voices.filter(v=>lang==='te'?isTelugu(v):/^en/i.test(v.lang||''));
+ const list=(matching.length?matching:voices).slice().sort((a,b)=>(isTelugu(b)?1:0)-(isTelugu(a)?1:0));
  if(gender==='female'){const v=list.find(isFemale);if(v)return v;}
  if(gender==='male'){const v=list.find(x=>!isFemale(x));if(v)return v;}
  return list.find(x=>x.name===$('voice').value)||list[0]||null;
@@ -78,7 +79,7 @@ function settings(){
 }
 function speak(item,done){
  const [rate,pitch]=settings();const lang=/[\u0C00-\u0C7F]/.test(item.text)?'te':'en';
- const auto=$('assign').value==='auto';const v=auto?voiceFor(item.gender):voiceFor('unknown');
+ const auto=$('assign').value==='auto';const v=auto?voiceFor(item.gender,lang):voiceFor('unknown',lang);
  const voiceName=v?v.name:$('voice').value;
  if(window.AndroidTTS){nativePending=done;const ok=AndroidTTS.speak(item.text,lang,voiceName,rate,pitch);if(!ok){nativePending=null;$('playstatus').textContent='TTS not ready. Refresh voices.';done();}}
  else if(window.speechSynthesis){const u=new SpeechSynthesisUtterance(item.text);u.lang=lang==='te'?'te-IN':'en-IN';u.voice=voices.find(x=>x.name===voiceName)||null;u.rate=rate;u.pitch=pitch;u.onend=done;u.onerror=done;window.speechSynthesis.speak(u);}
