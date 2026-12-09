@@ -93,7 +93,7 @@ function next(){
  speak(item,()=>{if(!playing)return;at++;savePosition();updateSeek();next();});updateSeek();
 }
 function startFromCurrent(){if(!parts.length)analyse();if(!parts.length){$('playstatus').textContent='Paste or import text first.';return;}cancel();playing=true;paused=false;next();}
-$('play').onclick=()=>{analyse();at=0;savePosition();startFromCurrent();};
+$('play').onclick=()=>{analyse();at=Math.min(at,Math.max(0,parts.length-1));savePosition();startFromCurrent();};
 $('seek').oninput=()=>{const was=playing;at=Number($('seek').value);updateSeek();savePosition();if(was){cancel();playing=true;next();}else $('playstatus').textContent='Ready at section '+(at+1)+'. Press Play from position.';};
 $('pause').onclick=()=>{if(!parts.length)return;playing=false;paused=true;cancel();$('playstatus').textContent='Paused at section '+(at+1)+'. Tap Resume to continue.';savePosition();};
 $('resume').onclick=()=>{if(!parts.length)analyse();if(parts.length){playing=true;paused=false;next();}};
