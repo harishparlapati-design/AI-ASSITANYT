@@ -1,80 +1,104 @@
 <!doctype html>
 <html lang="te"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#10172a"><title>Mana Telugu Voice Studio</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#10172a;color:#f5f6ff;font:16px system-ui;padding:18px}main{max-width:720px;margin:auto}header{display:flex;gap:12px;align-items:center;margin:8px 0 22px}.logo{background:#8b7cff;color:#111827;border-radius:15px;padding:12px;font-size:25px}h1{font-size:22px;margin:0}p{color:#b9c4dc;font-size:13px;margin:4px 0}.card{background:#1b2540;border:1px solid #33415f;border-radius:17px;padding:16px;margin:14px 0}h2{font-size:17px;margin:0 0 12px}label{display:block;color:#b9c4dc;font-size:13px;margin:10px 0 6px}textarea,select,input{width:100%;border:1px solid #405071;border-radius:11px;padding:12px;background:#0d1425;color:white;font:inherit}textarea{min-height:190px;line-height:1.5}input[type=range]{padding:0;accent-color:#8172f5}button,.file{border:0;border-radius:12px;padding:13px 15px;background:#8172f5;color:white;font-weight:700;display:inline-block;margin:5px 3px 0 0}.alt{background:#303d5d}.stop{background:#8c3f58}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.status{background:#0d1425;border-radius:10px;padding:12px;color:#b9c4dc;margin-top:12px;font-size:13px}.hint{font-size:12px;line-height:1.5;color:#b9c4dc}@media(max-width:520px){.row{grid-template-columns:1fr}button,.file{width:100%;text-align:center}}
+*{box-sizing:border-box}body{margin:0;background:#10172a;color:#f5f6ff;font:16px system-ui;padding:16px}main{max-width:760px;margin:auto}header{display:flex;gap:12px;align-items:center;margin:8px 0 22px}.logo{background:#8b7cff;color:#111827;border-radius:15px;padding:12px;font-size:25px}h1{font-size:22px;margin:0}p{color:#b9c4dc;font-size:13px;margin:4px 0}.card{background:#1b2540;border:1px solid #33415f;border-radius:17px;padding:16px;margin:14px 0}h2{font-size:17px;margin:0 0 12px}label{display:block;color:#b9c4dc;font-size:13px;margin:10px 0 6px}textarea,select,input{width:100%;border:1px solid #405071;border-radius:11px;padding:12px;background:#0d1425;color:white;font:inherit}textarea{min-height:190px;line-height:1.5}input[type=range]{padding:0;accent-color:#8172f5}button,.file{border:0;border-radius:12px;padding:13px 15px;background:#8172f5;color:white;font-weight:700;display:inline-block;margin:5px 3px 0 0}.alt{background:#303d5d}.stop{background:#8c3f58}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.status{background:#0d1425;border-radius:10px;padding:12px;color:#b9c4dc;margin-top:12px;font-size:13px;line-height:1.5}.hint{font-size:12px;line-height:1.5;color:#b9c4dc}.chip{display:inline-block;background:#303d5d;border-radius:20px;padding:5px 9px;margin:3px;font-size:12px}@media(max-width:520px){.row{grid-template-columns:1fr}button,.file{width:100%;text-align:center}}
 </style></head><body><main>
-<header><div class="logo">అ</div><div><h1>Mana Telugu Voice Studio</h1><p>Free Telugu + English text reader</p></div></header>
-<section class="card"><h2>1. Add your text / మీ టెక్స్ట్</h2><label>Text language</label><select id="mode"><option value="auto">Auto detect</option><option value="te">Telugu script</option><option value="en">English / Roman Telugu</option></select><label>Paste text or choose a TXT file</label><textarea id="txt" placeholder="ఇక్కడ మీ text paste చేయండి…"></textarea><label class="file">Choose TXT file <input id="file" type="file" accept=".txt,text/plain" hidden></label><div id="count" class="hint">0 words</div></section>
-<section class="card"><h2>2. Voice settings / గొంతు</h2><label>Voice type</label><select id="gender"><option value="all" selected>All available voices</option><option value="female">Female voices (name-based filter)</option></select><label>Available voice</label><select id="voice"></select><div class="row"><div><label>Speaking style</label><select id="style"><option value="normal">Natural</option><option value="smooth">Smooth / soft</option></select></div><div><label>Emotion style</label><select id="emotion"><option value="1,1">Normal</option><option value="1.08,1.12">Happy</option><option value=".88,.94">Calm / soft</option><option value="1.12,1.2">Excited</option></select></div></div><label>Speed</label><select id="rate"><option value=".8">Slow</option><option value="1" selected>Normal</option><option value="1.15">Fast</option></select><div id="status" class="status">Checking voices…</div><button class="alt" id="test">Test voice</button><button class="alt" id="refresh">Refresh voices</button></section>
-<section class="card"><h2>3. Listen / Playback</h2><button id="play">▶ Play</button><button class="alt" id="pause">Pause</button><button class="alt" id="resume">Resume</button><button class="stop" id="stop">Stop</button><label>Move through the text</label><input id="seek" type="range" min="0" max="0" value="0"><div id="seeklabel" class="hint">0 / 0 sections</div><div id="playstatus" class="status">Ready</div></section>
-<section class="card"><h2>Important</h2><p class="hint">Female voice options are detected from voices installed on your Android device; the app cannot create extra Telugu voices itself. Smooth style adjusts speed and pitch where supported. Install additional Telugu voices in Android Text-to-speech settings to expand the list. MP3 export and natural Roman Telugu conversion are not included yet.</p></section>
+<header><div class="logo">అ</div><div><h1>Mana Telugu Voice Studio</h1><p>Free Telugu + English conversation reader</p></div></header>
+<section class="card"><h2>1. Add conversation / text</h2><label>Text language</label><select id="mode"><option value="auto">Auto detect</option><option value="te">Telugu script</option><option value="en">English / Roman Telugu</option></select><label>Paste text or choose TXT file</label><textarea id="txt" placeholder="Example:\nRavi: నువ్వు ఎక్కడికి వెళ్తున్నావు?\nSita: నేను ఇంటికి వెళ్తున్నాను."></textarea><label class="file">Choose TXT file <input id="file" type="file" accept=".txt,text/plain" hidden></label><div id="count" class="hint">0 words</div></section>
+<section class="card"><h2>2. Automatic character voices</h2><p class="hint">Write dialogue as “Character name: dialogue”. The app detects speakers and estimates male/female voice from names and words. It assigns installed voices automatically; you can still choose a preferred default voice below.</p><label>Default voice (for narration / unknown speakers)</label><select id="voice"></select><label>Voice assignment</label><select id="assign"><option value="auto" selected>Automatic male / female voices</option><option value="one">Use default voice for everyone</option></select><div id="characters" class="status">No dialogue characters detected yet.</div><div id="status" class="status">Checking Android voices…</div><button class="alt" id="refresh">Refresh voices</button><button class="alt" id="test">Test default voice</button></section>
+<section class="card"><h2>3. Whole conversation style</h2><label>Emotion for the entire conversation</label><select id="emotion"><option value="normal">Natural / normal</option><option value="happy">Happy</option><option value="sad">Sad</option><option value="angry">Angry</option><option value="calm">Calm / soothing</option><option value="romantic">Romantic / gentle</option><option value="excited">Excited</option><option value="dramatic">Dramatic</option><option value="serious">Serious</option><option value="whisper">Soft / whisper-like</option></select><label>Voice performance style</label><select id="style"><option value="natural">Natural narrator</option><option value="story">Storyteller</option><option value="news">News reader</option><option value="friendly">Friendly conversation</option><option value="cinema">Cinematic / dramatic</option><option value="soft">Soft and smooth</option><option value="energetic">Energetic</option></select><div class="row"><div><label>Speed</label><select id="rate"><option value=".7">Very slow</option><option value=".85">Slow</option><option value="1" selected>Normal</option><option value="1.15">Fast</option><option value="1.3">Very fast</option></select></div><div><label>Pitch</label><select id="pitch"><option value=".85">Low</option><option value="1" selected>Normal</option><option value="1.12">High</option></select></div></div><p class="hint">Styles are created with speed and pitch adjustments supported by your phone's TTS engine; they are not studio-quality voice cloning.</p></section>
+<section class="card"><h2>4. Playback timeline</h2><button id="play">▶ Play from position</button><button class="alt" id="pause">Pause</button><button class="alt" id="resume">Resume</button><button class="stop" id="stop">Stop</button><label>Drag to the sentence / dialogue where you want to start</label><input id="seek" type="range" min="0" max="0" value="0"><div id="seeklabel" class="hint">0 / 0 sections</div><div id="playstatus" class="status">Ready. Your last position is saved on this phone.</div></section>
+<section class="card"><h2>Notes</h2><p class="hint">Automatic gender detection is an estimate, not guaranteed from every name. If a name is unclear, the app uses the default voice. Separate male and female voices require those languages/voices to be installed on Android. Emotion and style are approximated with pitch and speed because standard Android TTS does not provide true acting or emotion controls. MP3 export and Roman Telugu transliteration are not included yet.</p></section>
 </main><script>
 const $=id=>document.getElementById(id);
-let voices=[],parts=[],at=0,playing=false,nativeReady=false,nativePending=null;
-function female(v){return /female|woman|girl|kalpana|heera|swara|priya|ananya|samantha|lekha/i.test(v.name||'');}
+let voices=[],parts=[],at=0,playing=false,nativeReady=false,nativePending=null,paused=false;
+const STORE='manaTeluguVoiceStudioLastPosition';
+function isFemale(v){return /female|woman|girl|kalpana|heera|swara|priya|ananya|samantha|lekha|veena|kavya/i.test((v.name||'')+' '+(v.gender||''));}
+function isTelugu(v){return /^te/i.test(v.lang||'');}
+function voiceFor(gender){
+ const list=[...voices].sort((a,b)=>(isTelugu(b)?1:0)-(isTelugu(a)?1:0));
+ if(gender==='female'){const v=list.find(isFemale);if(v)return v;}
+ if(gender==='male'){const v=list.find(x=>!isFemale(x));if(v)return v;}
+ return list.find(x=>x.name===$('voice').value)||list[0]||null;
+}
 function renderVoices(){
-  const sorted=[...voices].sort((a,b)=>((a.lang||'').toLowerCase().startsWith('te')?0:1)-((b.lang||'').toLowerCase().startsWith('te')?0:1));
-  const list=$('gender').value==='female'?sorted.filter(female):sorted;
-  const select=$('voice');select.innerHTML='';
-  if(!list.length){const o=document.createElement('option');o.textContent='No matching voices found';o.value='';select.append(o);}
-  list.forEach(v=>{const o=document.createElement('option');o.value=v.name;o.textContent=v.name+' ('+v.lang+')'+(female(v)?' · likely female':'');select.append(o);});
-  const tel=voices.filter(v=>(v.lang||'').toLowerCase().startsWith('te')).length;
-  const fem=voices.filter(female).length;
-  $('status').textContent=(nativeReady?'Android TTS connected · ':'')+voices.length+' voice(s) available · '+tel+' Telugu voice(s) · '+fem+' likely female by name. '+(list.length?'Select a voice and tap Test voice.':'No names matched the female filter; choose All available voices.');
+ const sel=$('voice'),old=sel.value;sel.innerHTML='';
+ const sorted=[...voices].sort((a,b)=>(isTelugu(b)?1:0)-(isTelugu(a)?1:0));
+ sorted.forEach(v=>{const o=document.createElement('option');o.value=v.name;o.textContent=v.name+' ('+v.lang+')';sel.append(o);});
+ if(old&&[...sel.options].some(o=>o.value===old))sel.value=old;
+ $('status').textContent=(nativeReady?'Android TTS connected · ':'')+voices.length+' installed voices · '+voices.filter(isTelugu).length+' Telugu voice(s) · '+voices.filter(isFemale).length+' likely female by voice name.';
 }
-function loadVoices(){
-  try{
-    if(window.AndroidTTS){nativeReady=true;voices=JSON.parse(AndroidTTS.getVoicesJson()||'[]');}
-    else if(window.speechSynthesis){voices=window.speechSynthesis.getVoices();}
-    else voices=[];
-  }catch(e){voices=[];$('status').textContent='Could not read voices: '+e.message;}
-  renderVoices();
-}
+function loadVoices(){try{if(window.AndroidTTS){nativeReady=true;voices=JSON.parse(AndroidTTS.getVoicesJson()||'[]');}else if(window.speechSynthesis)voices=window.speechSynthesis.getVoices();else voices=[];renderVoices();}catch(e){$('status').textContent='Could not load voices: '+e.message;}}
 window.nativeTtsReady=()=>{nativeReady=true;loadVoices();};
 window.nativeSpeechDone=()=>{if(nativePending){const cb=nativePending;nativePending=null;cb();}};
-window.nativeTtsLanguageMissing=()=>{$('playstatus').textContent='This phone does not have the selected language voice installed.';};
+window.nativeTtsLanguageMissing=()=>{$('playstatus').textContent='Required language voice is not installed on this phone.';};
 if(window.speechSynthesis)window.speechSynthesis.onvoiceschanged=loadVoices;
-$('refresh').onclick=loadVoices;
-$('gender').onchange=renderVoices;
-loadVoices();
-$('file').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(f){$('txt').value=await f.text();count();}};
-$('txt').addEventListener('input',count);
-$('txt').addEventListener('paste',()=>setTimeout(count,100));
-$('txt').addEventListener('change',count);
-$('txt').addEventListener('keyup',count);
-function count(){const s=$('txt').value.trim();const n=s?s.split(/\s+/u).filter(Boolean).length:0;$('count').textContent=n.toLocaleString()+' words';}
-count();
-function makeParts(){
-  parts=$('txt').value.split(/(?<=[.!?।])\s+/u).filter(x=>x.trim());
-  $('seek').max=Math.max(0,parts.length-1);at=0;updateSeek();
+$('refresh').onclick=loadVoices;$('voice').onchange=()=>analyse();
+$('file').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(f){$('txt').value=await f.text();count();analyse();}};
+$('txt').addEventListener('input',()=>{count();analyse();});
+$('txt').addEventListener('paste',()=>setTimeout(()=>{count();analyse();},100));
+function count(){const s=$('txt').value.trim();$('count').textContent=(s?s.split(/\s+/u).filter(Boolean).length:0).toLocaleString()+' words';}
+function guessGender(name,line){
+ const n=name.toLowerCase().replace(/[^a-z]/g,'');
+ if(/^(mr|sir|bro|anna|uncle|father|dad)/i.test(name))return 'male';
+ if(/^(mrs|ms|miss|madam|sister|akka|aunty|mother|mom)/i.test(name))return 'female';
+ const femaleNames=/^(sita|seetha|lakshmi|siri|priya|kavya|divya|anusha|harika|pooja|sneha|sarah|mary|ananya|keerthi|deepika|radha|geetha|hema|swathi|bhavya|meena|rani|nisha|sowmya|lasya|varsha)$/;
+ const maleNames=/^(rama|ram|ravi|krishna|arjun|kiran|hari|harish|raju|sai|venkat|vinay|rahul|rohit|akhil|naveen|suresh|mahesh|prabhas|john| david|raj|surya|charan|teja|gopal|anil|mohan)$/;
+ if(femaleNames.test(n))return 'female';if(maleNames.test(n))return 'male';
+ if(/\b(he|him|his|he's|brother|father|sir)\b/i.test(line))return 'male';
+ if(/\b(she|her|hers|she's|sister|mother|madam)\b/i.test(line))return 'female';
+ return 'unknown';
 }
-function updateSeek(){$('seek').value=at;$('seeklabel').textContent=(parts.length?Math.min(at+1,parts.length):0)+' / '+parts.length+' sections';}
-function speak(text,done){
-  const [er,ep]=$('emotion').value.split(',').map(Number);
-  const smooth=$('style').value==='smooth';
-  const rate=Number($('rate').value)*er*(smooth?.88:1),pitch=ep*(smooth?.96:1);
-  const lang=/[\u0C00-\u0C7F]/.test(text)?'te':'en';
-  if(window.AndroidTTS){
-    nativePending=done;
-    const ok=AndroidTTS.speak(text,lang,$('voice').value,rate,pitch);
-    if(!ok){nativePending=null;$('playstatus').textContent='Android TTS is not ready. Tap Refresh voices.';done();}
-  }else if(window.speechSynthesis){
-    const u=new SpeechSynthesisUtterance(text);u.lang=lang==='te'?'te-IN':'en-IN';
-    u.voice=voices.find(v=>v.name===$('voice').value)||null;u.rate=rate;u.pitch=pitch;
-    u.onend=done;u.onerror=done;window.speechSynthesis.speak(u);
-  }else{$('playstatus').textContent='Text-to-speech is not supported on this device.';done();}
+function parseConversation(){
+ const raw=$('txt').value.replace(/\r/g,'').split(/\n+/).filter(x=>x.trim());
+ const out=[],speakers={};
+ raw.forEach(line=>{
+  const m=line.match(/^\s*([^:：]{1,45})\s*[:：-]\s*(.+)$/u);
+  if(m){const name=m[1].trim(),speech=m[2].trim();if(!speech)return;const gender=guessGender(name,speech);speakers[name]={gender};splitSpeech(speech,name,gender,out);}
+  else splitSpeech(line.trim(),'Narrator','unknown',out);
+ });
+ return {out,speakers};
 }
-function cancelSpeech(){if(window.AndroidTTS)AndroidTTS.stop();else if(window.speechSynthesis)window.speechSynthesis.cancel();nativePending=null;}
+function splitSpeech(text,speaker,gender,out){
+ text.split(/(?<=[.!?।…])\s+/u).filter(x=>x.trim()).forEach(sentence=>out.push({text:sentence.trim(),speaker,gender}));
+}
+function analyse(){
+ const result=parseConversation();parts=result.out;
+ const names=Object.entries(result.speakers);
+ $('characters').innerHTML=names.length?names.map(([n,v])=>'<span class="chip">'+escapeHtml(n)+' · '+(v.gender==='unknown'?'gender unclear':v.gender+' voice')+'</span>').join(''):'No “Name: dialogue” labels found. Use one speaker per line, e.g. Ravi: Hello.';
+ $('seek').max=Math.max(0,parts.length-1);at=Math.min(at,Math.max(0,parts.length-1));updateSeek();
+}
+function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function updateSeek(){$('seek').value=at;$('seeklabel').textContent=(parts.length?Math.min(at+1,parts.length):0)+' / '+parts.length+' dialogue sections';}
+function settings(){
+ let r=Number($('rate').value),p=Number($('pitch').value),e=$('emotion').value,s=$('style').value;
+ const em={normal:[1,1],happy:[1.08,1.08],sad:[.88,.9],angry:[1.12,1.12],calm:[.88,.96],romantic:[.9,1.04],excited:[1.18,1.15],dramatic:[.94,.9],serious:[.94,.96],whisper:[.82,.92]}[e]||[1,1];
+ const st={natural:[1,1],story:[.94,1.02],news:[1.08,.98],friendly:[1.02,1.04],cinema:[.9,.94],soft:[.86,.98],energetic:[1.14,1.1]}[s]||[1,1];
+ return [Math.max(.5,Math.min(2,r*em[0]*st[0])),Math.max(.5,Math.min(2,p*em[1]*st[1]))];
+}
+function speak(item,done){
+ const [rate,pitch]=settings();const lang=/[\u0C00-\u0C7F]/.test(item.text)?'te':'en';
+ const auto=$('assign').value==='auto';const v=auto?voiceFor(item.gender):voiceFor('unknown');
+ const voiceName=v?v.name:$('voice').value;
+ if(window.AndroidTTS){nativePending=done;const ok=AndroidTTS.speak(item.text,lang,voiceName,rate,pitch);if(!ok){nativePending=null;$('playstatus').textContent='TTS not ready. Refresh voices.';done();}}
+ else if(window.speechSynthesis){const u=new SpeechSynthesisUtterance(item.text);u.lang=lang==='te'?'te-IN':'en-IN';u.voice=voices.find(x=>x.name===voiceName)||null;u.rate=rate;u.pitch=pitch;u.onend=done;u.onerror=done;window.speechSynthesis.speak(u);}
+ else{$('playstatus').textContent='Text-to-speech is unavailable.';done();}
+}
+function cancel(){if(window.AndroidTTS)AndroidTTS.stop();else if(window.speechSynthesis)window.speechSynthesis.cancel();nativePending=null;}
+function savePosition(){try{localStorage.setItem(STORE,String(at));}catch(e){}}
 function next(){
-  if(!playing)return;
-  if(at>=parts.length){playing=false;$('playstatus').textContent='Finished';updateSeek();return;}
-  const n=at+1;speak(parts[at],()=>{if(!playing)return;at++;updateSeek();next();});
-  $('playstatus').textContent='Playing section '+n+' of '+parts.length;updateSeek();
+ if(!playing)return;
+ if(at>=parts.length){playing=false;$('playstatus').textContent='Finished';savePosition();updateSeek();return;}
+ const item=parts[at],n=at+1;savePosition();$('playstatus').textContent='Playing '+n+'/'+parts.length+' · '+item.speaker;
+ speak(item,()=>{if(!playing)return;at++;savePosition();updateSeek();next();});updateSeek();
 }
-$('play').onclick=()=>{cancelSpeech();makeParts();if(!parts.length){$('playstatus').textContent='Paste or import text first.';return;}playing=true;next();};
-$('seek').oninput=()=>{const wasPlaying=playing;at=Number($('seek').value);updateSeek();if(wasPlaying){cancelSpeech();playing=true;next();}else $('playstatus').textContent='Moved to section '+(at+1);};
-$('pause').onclick=()=>{if(window.AndroidTTS){playing=false;cancelSpeech();$('playstatus').textContent='Paused at the start of the current section. Resume restarts this section.';}else{window.speechSynthesis.pause();$('playstatus').textContent='Paused';}};
-$('resume').onclick=()=>{if(window.AndroidTTS){if(parts.length){playing=true;next();}}else{window.speechSynthesis.resume();playing=true;$('playstatus').textContent='Resumed';}};
-$('stop').onclick=()=>{playing=false;cancelSpeech();$('playstatus').textContent='Stopped';};
-$('test').onclick=()=>{playing=false;cancelSpeech();speak('నమస్కారం. తెలుగు వాయిస్ పరీక్ష.',()=>{});};
+function startFromCurrent(){if(!parts.length)analyse();if(!parts.length){$('playstatus').textContent='Paste or import text first.';return;}cancel();playing=true;paused=false;next();}
+$('play').onclick=()=>{analyse();at=0;savePosition();startFromCurrent();};
+$('seek').oninput=()=>{const was=playing;at=Number($('seek').value);updateSeek();savePosition();if(was){cancel();playing=true;next();}else $('playstatus').textContent='Ready at section '+(at+1)+'. Press Play from position.';};
+$('pause').onclick=()=>{if(!parts.length)return;playing=false;paused=true;cancel();$('playstatus').textContent='Paused at section '+(at+1)+'. Tap Resume to continue.';savePosition();};
+$('resume').onclick=()=>{if(!parts.length)analyse();if(parts.length){playing=true;paused=false;next();}};
+$('stop').onclick=()=>{playing=false;paused=false;cancel();at=0;savePosition();updateSeek();$('playstatus').textContent='Stopped. Position reset to beginning.';};
+$('test').onclick=()=>{cancel();speak({text:'నమస్కారం. తెలుగు వాయిస్ పరీక్ష.',gender:'female'},()=>{});};
+try{const saved=Number(localStorage.getItem(STORE));if(Number.isInteger(saved)&&saved>=0)at=saved;}catch(e){}
+count();loadVoices();analyse();if(parts.length){at=Math.min(at,parts.length-1);updateSeek();}
 </script></body></html>
