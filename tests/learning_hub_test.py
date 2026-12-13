@@ -1,9 +1,11 @@
 """Tests for the admin-managed Learning Hub."""
 import os
+import sys
 import tempfile
 import unittest
 from unittest import mock
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from harry_core import learning_hub
 
 class LearningHubTests(unittest.TestCase):
