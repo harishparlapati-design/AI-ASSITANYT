@@ -57,6 +57,9 @@ jobs:
       - name: MFA-backed conversational autonomous upgrade tests
         run: python tests/conversational_autoupgrade_test.py
 
+      - name: Admin Learning Hub tests
+        run: python tests/learning_hub_test.py
+
       - name: Dashboard tests (deterministic, no model or hardware needed)
         run: python tests/dashboard_test.py
 
