@@ -84,9 +84,14 @@ def add_source(source_id, kind, locator, *, title="", token_env="", enabled=True
     if kind == "file":
         path = os.path.realpath(locator if os.path.isabs(locator) else os.path.join(runtime_paths.workspace_root(), locator))
         root = os.path.realpath(runtime_paths.workspace_root())
-        if os.path.commonpath([path, root]) != root:
+        try:
+            inside_workspace = os.path.commonpath([path, root]) == root
+        except ValueError:
+            inside_workspace = False
+        if not inside_workspace:
             return {"ok": False, "error": "file sources must stay inside Harry's workspace"}
-        if os.path.basename(path).lower() in SENSITIVE_NAMES:
+        if any(part in BLOCKED_PARTS or part.startswith(".") for part in os.path.relpath(path, root).split(os.sep)):
+            return {"ok": False, "error": "hidden and internal folders cannot be learning sources"}
             return {"ok": False, "error": "sensitive file names cannot be indexed"}
     else:
         try:
