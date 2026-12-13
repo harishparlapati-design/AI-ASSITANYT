@@ -19,7 +19,7 @@ from . import runtime_paths
 MAX_BYTES = 2 * 1024 * 1024
 MAX_ITEMS = 100
 NAME_RE = re.compile(r"^[a-z][a-z0-9_-]{2,48}$")
-SECRET_RE = re.compile(r"(?i)(api[_-]?key|access[_-]?token|password|secret)\\s*[:=]\\s*[^\\s,;]+")
+SECRET_RE = re.compile(r"(?i)(api[_-]?key|access[_-]?token|password|secret)\s*[:=]\s*[^\s,;]+")
 ALLOWED_EXTENSIONS = {".txt", ".md", ".rst", ".json", ".yaml", ".yml", ".csv", ".html", ".htm", ".xml", ".py", ".js", ".ts", ".toml", ".ini"}
 BLOCKED_PARTS = {".git", ".venv", "venv", "node_modules", "__pycache__", ".ssh", ".aws"}
 SENSITIVE_NAMES = {".env", "id_rsa", "id_ed25519", "credentials", "secrets.json"}
@@ -106,7 +106,7 @@ def _clean_text(raw, content_type=""):
         except ET.ParseError:
             pass
     elif "html" in content_type or "<html" in text[:500].lower():
-        text = re.sub(r"(?is)<(script|style|noscript).*?>.*?</\\1>", " ", text)
+        text = re.sub(r"(?is)<(script|style|noscript).*?>.*?</\1>", " ", text)
         text = re.sub(r"(?s)<[^>]+>", " ", text)
         text = unescape(text)
     text = SECRET_RE.sub("[REDACTED_SECRET]", text)
