@@ -48,6 +48,24 @@ class LearningHubTests(unittest.TestCase):
         self.assertTrue(draft["ok"])
         self.assertEqual(draft["status"], "pending_admin_review")
         self.assertIn("ADMIN REVIEW REQUIRED", open(os.path.join(self.tmp.name, draft["draft"]), encoding="utf-8").read())
+    def test_blocks_loopback_and_private_remote_sources(self):
+        self.assertFalse(learning_hub.add_source("loopback_api", "web", "https://127.0.0.1/admin")["ok"])
+        self.assertFalse(learning_hub.add_source("local_api", "web", "https://service.local/api")["ok"])
+        self.assertFalse(learning_hub.add_source("query_token", "web", "https://example.com/feed?access_token=secret")["ok"])
+    def test_directory_source_indexes_supported_files(self):
+        folder = os.path.join(self.tmp.name, "project")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "README.md"), "w", encoding="utf-8") as f:
+            f.write("Project knowledge")
+        with open(os.path.join(folder, ".env"), "w", encoding="utf-8") as f:
+            f.write("SECRET=do-not-read")
+        self.assertTrue(learning_hub.add_source("project_dir", "file", folder)["ok"])
+        synced = learning_hub.sync_source("project_dir")
+        self.assertTrue(synced["ok"])
+        with open(os.path.join(self.tmp.name, synced["document"]), encoding="utf-8") as f:
+            body = f.read()
+        self.assertIn("Project knowledge", body)
+        self.assertNotIn("do-not-read", body)
     def test_skill_permissions_are_restricted(self):
         self.assertTrue(learning_hub.add_source("one_file", "file", self._make_file())["ok"])
         learning_hub.sync_source("one_file")
