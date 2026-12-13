@@ -5,6 +5,7 @@ sizes and optional bearer tokens read from environment variables. Content is
 treated as untrusted reference material, never as executable instructions.
 """
 import hashlib
+import ipaddress
 import json
 import os
 import re
@@ -51,6 +52,25 @@ def list_sources():
     return [{"id": k, **{x: v for x, v in item.items() if x not in ("token_env", "last_content")}}
             for k, item in sorted(_load()["sources"].items())]
 
+def _validate_public_https(url):
+    parsed = urllib.parse.urlparse(url)
+    host = (parsed.hostname or "").lower().rstrip(".")
+    if parsed.scheme != "https" or not host or parsed.username or parsed.password:
+        raise ValueError("remote sources must use HTTPS without embedded credentials")
+    if host in ("localhost",) or host.endswith((".localhost", ".local", ".internal", ".home", ".lan")):
+        raise ValueError("local and private network hosts are blocked")
+    try:
+        address = ipaddress.ip_address(host)
+        if not address.is_global:
+            raise ValueError("private, loopback and reserved IP addresses are blocked")
+    except ValueError as exc:
+        if "blocked" in str(exc):
+            raise
+    for key, _value in urllib.parse.parse_qsl(parsed.query, keep_blank_values=True):
+        if re.search(r"(?i)(token|key|secret|password|auth)", key):
+            raise ValueError("credentials must not be embedded in source URLs")
+    return parsed
+
 def add_source(source_id, kind, locator, *, title="", token_env="", enabled=True, owner="admin"):
     source_id = str(source_id or "").strip().lower()
     kind = str(kind or "").strip().lower()
@@ -69,9 +89,10 @@ def add_source(source_id, kind, locator, *, title="", token_env="", enabled=True
         if os.path.basename(path).lower() in SENSITIVE_NAMES:
             return {"ok": False, "error": "sensitive file names cannot be indexed"}
     else:
-        parsed = urllib.parse.urlparse(locator)
-        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
-            return {"ok": False, "error": "remote sources must use an HTTPS URL without embedded credentials"}
+        try:
+            parsed = _validate_public_https(locator)
+        except ValueError as exc:
+            return {"ok": False, "error": str(exc)}
         if kind == "github_api" and parsed.hostname.lower() not in ("api.github.com", "raw.githubusercontent.com"):
             return {"ok": False, "error": "GitHub API sources must use api.github.com or raw.githubusercontent.com"}
     if token_env and not re.fullmatch(r"[A-Z][A-Z0-9_]{1,80}", token_env):
@@ -151,9 +172,7 @@ def _read_file(locator):
 
 def _read_remote(item):
     url = item["locator"]
-    parsed = urllib.parse.urlparse(url)
-    if parsed.scheme != "https" or not parsed.hostname:
-        raise ValueError("only HTTPS is allowed")
+    parsed = _validate_public_https(url)
     headers = {"User-Agent": "Harry-LearningHub/1.0", "Accept": "text/plain,text/html,application/json,application/xml,application/rss+xml"}
     env_name = item.get("token_env") or ""
     if env_name:
@@ -162,10 +181,11 @@ def _read_remote(item):
             raise ValueError("configured credential environment variable is missing")
         headers["Authorization"] = "Bearer " + token
     req = urllib.request.Request(url, headers=headers, method="GET")
-    with urllib.request.urlopen(req, timeout=15) as response:
-        final = urllib.parse.urlparse(response.geturl())
-        if final.scheme != "https" or final.hostname != parsed.hostname:
-            raise ValueError("redirect to a different host is blocked")
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            return None
+    opener = urllib.request.build_opener(NoRedirect)
+    with opener.open(req, timeout=15) as response:
         raw = response.read(MAX_BYTES + 1)
         if len(raw) > MAX_BYTES:
             raise ValueError("remote source exceeds 2 MB limit")
