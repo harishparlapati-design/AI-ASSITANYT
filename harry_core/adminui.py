@@ -17,7 +17,7 @@ import re
 import secrets
 import time
 
-from . import admin, capabilities, config, monitoring, selfdev, selfheal
+from . import admin, capabilities, config, monitoring, selfdev, selfheal, learning_hub
 
 log = logging.getLogger("harry.adminui")
 
@@ -2010,6 +2010,72 @@ def install(app):
             result = devwork.cancel(run_id, actor=actor)
         else:
             return jsonify({"error": "unknown action"}), 404
+        return jsonify(_scrub_tree(result)), (200 if result.get("ok") else 400)
+
+
+    # -- admin-managed Learning Hub ---------------------------------------
+
+    @app.get("/api/admin/learning/sources")
+    @admin_required
+    def admin_learning_sources():
+        return jsonify({"sources": _scrub_tree(learning_hub.list_sources())})
+
+    @app.post("/api/admin/learning/sources")
+    @admin_required
+    def admin_learning_add_source():
+        info = admin.request_admin()
+        payload = request.get_json(silent=True) or {}
+        result = learning_hub.add_source(
+            payload.get("id"), payload.get("kind"), payload.get("locator"),
+            title=payload.get("title", ""), token_env=payload.get("token_env", ""),
+            owner=info["user_id"])
+        if result.get("ok"):
+            admin.get_admin_store().audit(info["user_id"], "learning_source_added",
+                                          {"source_id": result["source"]["id"],
+                                           "kind": result["source"]["kind"]})
+        return jsonify(_scrub_tree(result)), (200 if result.get("ok") else 400)
+
+    @app.delete("/api/admin/learning/sources/<source_id>")
+    @admin_required
+    def admin_learning_remove_source(source_id):
+        info = admin.request_admin()
+        if not re.fullmatch(r"[a-z][a-z0-9_-]{2,48}", str(source_id or "")):
+            return jsonify({"error": "invalid source id"}), 404
+        result = learning_hub.remove_source(source_id)
+        if result.get("ok"):
+            admin.get_admin_store().audit(info["user_id"], "learning_source_removed",
+                                          {"source_id": source_id})
+        return jsonify(result), (200 if result.get("ok") else 404)
+
+    @app.post("/api/admin/learning/sources/<source_id>/sync")
+    @admin_required
+    def admin_learning_sync_source(source_id):
+        info = admin.request_admin()
+        if not re.fullmatch(r"[a-z][a-z0-9_-]{2,48}", str(source_id or "")):
+            return jsonify({"error": "invalid source id"}), 404
+        result = learning_hub.sync_source(source_id)
+        admin.get_admin_store().audit(info["user_id"], "learning_source_sync",
+                                      {"source_id": source_id, "ok": bool(result.get("ok"))})
+        return jsonify(_scrub_tree(result)), (200 if result.get("ok") else 400)
+
+    @app.get("/api/admin/learning/skills")
+    @admin_required
+    def admin_learning_skills():
+        return jsonify({"drafts": _scrub_tree(learning_hub.list_skill_drafts())})
+
+    @app.post("/api/admin/learning/skills/draft")
+    @admin_required
+    def admin_learning_skill_draft():
+        info = admin.request_admin()
+        payload = request.get_json(silent=True) or {}
+        result = learning_hub.create_skill_draft(
+            payload.get("source_ids"), payload.get("skill_id"),
+            instructions=payload.get("instructions", ""),
+            permissions=payload.get("permissions", ["read"]))
+        if result.get("ok"):
+            admin.get_admin_store().audit(info["user_id"], "learning_skill_drafted",
+                                          {"skill_id": result["skill_id"],
+                                           "source_count": len(payload.get("source_ids") or [])})
         return jsonify(_scrub_tree(result)), (200 if result.get("ok") else 400)
 
     # Start the monitor only when the panel is opened; a desktop user who never
