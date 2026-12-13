@@ -92,6 +92,7 @@ def add_source(source_id, kind, locator, *, title="", token_env="", enabled=True
             return {"ok": False, "error": "file sources must stay inside Harry's workspace"}
         if any(part in BLOCKED_PARTS or part.startswith(".") for part in os.path.relpath(path, root).split(os.sep)):
             return {"ok": False, "error": "hidden and internal folders cannot be learning sources"}
+        if os.path.basename(path).lower() in SENSITIVE_NAMES:
             return {"ok": False, "error": "sensitive file names cannot be indexed"}
     else:
         try:
