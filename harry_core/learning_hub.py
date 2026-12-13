@@ -140,7 +140,9 @@ def _read_file(locator):
     root = os.path.realpath(runtime_paths.workspace_root())
     if os.path.commonpath([path, root]) != root:
         raise ValueError("file source escaped workspace")
-    if os.path.basename(path).lower() in SENSITIVE_NAMES or os.path.splitext(path)[1].lower() not in ALLOWED_EXTENSIONS:
+    if os.path.basename(path).lower() in SENSITIVE_NAMES:
+        raise ValueError("sensitive file names cannot be indexed")
+    if not os.path.isdir(path) and os.path.splitext(path)[1].lower() not in ALLOWED_EXTENSIONS:
         raise ValueError("file type is not permitted for learning")
     total = 0
     chunks = []
