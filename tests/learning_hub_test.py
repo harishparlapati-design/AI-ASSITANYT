@@ -1,0 +1,61 @@
+"""Tests for the admin-managed Learning Hub."""
+import os
+import tempfile
+import unittest
+from unittest import mock
+
+from harry_core import learning_hub
+
+class LearningHubTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.env = mock.patch.object(learning_hub.runtime_paths, "workspace_root", return_value=self.tmp.name)
+        self.env.start()
+    def tearDown(self):
+        self.env.stop()
+        self.tmp.cleanup()
+    def test_add_and_list_source_never_returns_secret_value(self):
+        with mock.patch.dict(os.environ, {"SOCIAL_TOKEN_TEST": "never-store-this"}):
+            result = learning_hub.add_source("docs_feed", "social_api",
+                "https://api.example.com/v1/posts", token_env="SOCIAL_TOKEN_TEST")
+        self.assertTrue(result["ok"])
+        self.assertNotIn("token_env", result["source"])
+        self.assertNotIn("never-store-this", str(learning_hub.list_sources()))
+    def test_rejects_http_and_embedded_credentials(self):
+        self.assertFalse(learning_hub.add_source("bad_feed", "web", "http://example.com").get("ok"))
+        self.assertFalse(learning_hub.add_source("bad_feed", "web", "https://user:pass@example.com").get("ok"))
+    def test_file_source_confined_to_workspace_and_sensitive_blocked(self):
+        outside = tempfile.NamedTemporaryFile(delete=False)
+        outside.close()
+        try:
+            self.assertFalse(learning_hub.add_source("outside_file", "file", outside.name)["ok"])
+        finally:
+            os.unlink(outside.name)
+        os.makedirs(os.path.join(self.tmp.name, "data"), exist_ok=True)
+        secret = os.path.join(self.tmp.name, "data", ".env")
+        with open(secret, "w") as f: f.write("TOKEN=abc")
+        self.assertFalse(learning_hub.add_source("secret_file", "file", secret)["ok"])
+    def test_sync_local_file_redacts_secret_and_skill_draft_is_review_only(self):
+        source = os.path.join(self.tmp.name, "notes.md")
+        with open(source, "w", encoding="utf-8") as f:
+            f.write("Useful notes\nAPI_KEY=supersecret\n")
+        self.assertTrue(learning_hub.add_source("project_notes", "file", source)["ok"])
+        synced = learning_hub.sync_source("project_notes")
+        self.assertTrue(synced["ok"])
+        self.assertNotIn("supersecret", open(os.path.join(self.tmp.name, synced["document"]), encoding="utf-8").read())
+        draft = learning_hub.create_skill_draft(["project_notes"], "project_helper",
+                                                 "Use notes as factual references.", ["read", "analyze"])
+        self.assertTrue(draft["ok"])
+        self.assertEqual(draft["status"], "pending_admin_review")
+        self.assertIn("ADMIN REVIEW REQUIRED", open(os.path.join(self.tmp.name, draft["draft"]), encoding="utf-8").read())
+    def test_skill_permissions_are_restricted(self):
+        self.assertTrue(learning_hub.add_source("one_file", "file", self._make_file())["ok"])
+        learning_hub.sync_source("one_file")
+        self.assertFalse(learning_hub.create_skill_draft(["one_file"], "bad_skill", permissions=["execute"])["ok"])
+    def _make_file(self):
+        path = os.path.join(self.tmp.name, "readme.txt")
+        with open(path, "w", encoding="utf-8") as f: f.write("content")
+        return path
+
+if __name__ == "__main__":
+    unittest.main()
