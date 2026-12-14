@@ -6,7 +6,7 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from harry_core import learning_hub
+from harry_core import learning_hub, social_connectors
 
 class LearningHubTests(unittest.TestCase):
     def setUp(self):
@@ -50,6 +50,23 @@ class LearningHubTests(unittest.TestCase):
         self.assertTrue(draft["ok"])
         self.assertEqual(draft["status"], "pending_admin_review")
         self.assertIn("ADMIN REVIEW REQUIRED", open(os.path.join(self.tmp.name, draft["draft"]), encoding="utf-8").read())
+    def test_all_five_social_providers_have_official_endpoint_allowlists(self):
+        expected = {
+            "youtube": "https://youtube.googleapis.com/youtube/v3/channels",
+            "instagram": "https://graph.facebook.com/vXX.X/me/accounts",
+            "reddit": "https://oauth.reddit.com/api/v1/me",
+            "x": "https://api.x.com/2/users/me",
+            "linkedin": "https://api.linkedin.com/v2/userinfo",
+        }
+        self.assertEqual(set(expected), {item["id"] for item in social_connectors.list_providers()})
+        for provider, endpoint in expected.items():
+            self.assertTrue(social_connectors.validate_endpoint(provider, endpoint).hostname)
+            self.assertTrue(learning_hub.add_source(provider + "_feed", provider, endpoint,
+                                                    token_env="SOCIAL_TOKEN_TEST")["ok"])
+        self.assertFalse(learning_hub.add_source("bad_instagram", "instagram",
+                                                 "https://example.com/feed")["ok"])
+        self.assertFalse(learning_hub.add_source("bad_reddit", "reddit",
+                                                 "http://oauth.reddit.com/api/v1/me")["ok"])
     def test_blocks_loopback_and_private_remote_sources(self):
         self.assertFalse(learning_hub.add_source("loopback_api", "web", "https://127.0.0.1/admin")["ok"])
         self.assertFalse(learning_hub.add_source("local_api", "web", "https://service.local/api")["ok"])
