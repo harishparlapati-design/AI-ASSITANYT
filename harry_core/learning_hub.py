@@ -254,10 +254,10 @@ def _read_github_repository(item, headers):
         except Exception:
             continue
         total += len(decoded)
-        chunks.append("\\n\\n# FILE: " + path + "\\n" + body)
+        chunks.append("\n\n# FILE: " + path + "\n" + body)
     if not chunks:
         raise ValueError("no supported text files could be read from this GitHub repository")
-    return "\\n".join(chunks)[:100000]
+    return "\n".join(chunks)[:100000]
 
 def _read_remote_raw(url, headers, expected_host=None, max_bytes=MAX_BYTES):
     parsed = _validate_public_https(url)
