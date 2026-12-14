@@ -70,4 +70,7 @@ def validate_endpoint(provider, url):
         raise ValueError("endpoint host is not approved for this social provider")
     if parsed.username or parsed.password:
         raise ValueError("credentials must not be embedded in endpoint URLs")
+    if any(__import__("re").search(r"(?i)(token|key|secret|password|auth)", key)
+           for key, _value in urllib.parse.parse_qsl(parsed.query, keep_blank_values=True)):
+        raise ValueError("credentials must not be embedded in endpoint query strings")
     return parsed
