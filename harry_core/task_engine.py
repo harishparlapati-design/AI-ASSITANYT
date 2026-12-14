@@ -762,6 +762,16 @@ Respond JSON: {{"analysis": "...", "strategy": "retry" | "alternative",
             (task.understanding or {}).get("intent"))
         if guide:
             messages.append({"role": "system", "content": guide})
+        # Admin-approved Learning Hub skills provide bounded reference context
+        # to ordinary chat. Imported source text is explicitly untrusted and
+        # grants no execution or tool permissions.
+        try:
+            from . import learning_hub
+            skill_context = learning_hub.active_skill_guidance()
+            if skill_context:
+                messages.append({"role": "system", "content": skill_context})
+        except Exception as e:
+            log.debug("approved learning skills unavailable: %s", e)
         # Only complete user->assistant pairs become context. Trailing
         # unanswered turns (a crashed request, a bare tool output) used to be
         # fed to the model, which then tried to answer several old questions
