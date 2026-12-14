@@ -406,7 +406,16 @@ def active_skill_guidance(max_chars=8000):
     sections = []
     used = 0
     for skill_id, meta in sorted(approved.items()):
-        path = os.path.join(runtime_paths.workspace_root(), meta.get("draft", ""))
+        if not isinstance(meta, dict):
+            continue
+        workspace = os.path.realpath(runtime_paths.workspace_root())
+        drafts_root = os.path.realpath(os.path.join(_root(), "skill_drafts"))
+        path = os.path.realpath(os.path.join(workspace, meta.get("draft", "")))
+        try:
+            if os.path.commonpath([path, drafts_root]) != drafts_root or not path.endswith(".md"):
+                continue
+        except ValueError:
+            continue
         try:
             with open(path, "r", encoding="utf-8") as f:
                 body = f.read(min(4000, max_chars - used))
