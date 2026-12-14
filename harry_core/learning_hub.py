@@ -181,6 +181,85 @@ def _read_file(locator):
         chunks.append(_clean_text(raw))
     return "\n".join(chunks)[:100000]
 
+def _github_tree_paths(payload):
+    """Return bounded, safe text paths from a GitHub recursive tree response."""
+    tree = payload.get("tree", []) if isinstance(payload, dict) else []
+    result = []
+    for entry in tree:
+        if not isinstance(entry, dict) or entry.get("type") != "blob":
+            continue
+        path = str(entry.get("path") or "")
+        parts = path.replace("\\", "/").split("/")
+        if not path or path.startswith("/") or any(part in BLOCKED_PARTS or part.startswith(".") for part in parts):
+            continue
+        if any(part.lower() in SENSITIVE_NAMES for part in parts):
+            continue
+        if os.path.splitext(path)[1].lower() not in ALLOWED_EXTENSIONS:
+            continue
+        result.append(path)
+        if len(result) >= MAX_ITEMS:
+            break
+    return result
+
+def _read_github_repository(item, headers):
+    parsed = urllib.parse.urlparse(item["locator"])
+    if parsed.hostname == "raw.githubusercontent.com":
+        return _read_remote_raw(item["locator"], headers)
+    parts = [urllib.parse.unquote(part) for part in parsed.path.split("/") if part]
+    if len(parts) < 6 or parts[0] != "repos" or parts[3:5] != ["git", "trees"]:
+        raise ValueError("GitHub repository sources must use /repos/{owner}/{repo}/git/trees/{branch}")
+    owner, repo_name = parts[1], parts[2]
+    ref = "/".join(parts[5:])
+    if not owner or not repo_name or not ref:
+        raise ValueError("GitHub repository owner, name and branch are required")
+    query = urllib.parse.parse_qs(parsed.query)
+    query["recursive"] = ["1"]
+    tree_url = urllib.parse.urlunparse(parsed._replace(query=urllib.parse.urlencode(query, doseq=True)))
+    req = urllib.request.Request(tree_url, headers={**headers, "Accept": "application/vnd.github+json"}, method="GET")
+    with urllib.request.build_opener(type("NoRedirect", (urllib.request.HTTPRedirectHandler,), {
+        "redirect_request": lambda self, req, fp, code, msg, headers, newurl: None
+    })()).open(req, timeout=15) as response:
+        raw = response.read(MAX_BYTES + 1)
+    if len(raw) > MAX_BYTES:
+        raise ValueError("GitHub repository tree exceeds 2 MB limit")
+    payload = json.loads(raw.decode("utf-8", "replace"))
+    if payload.get("truncated"):
+        raise ValueError("GitHub repository tree is truncated; use a narrower subdirectory or branch")
+    paths = _github_tree_paths(payload)
+    chunks = []
+    total = 0
+    for path in paths:
+        raw_url = "https://raw.githubusercontent.com/{}/{}/{}/{}".format(
+            owner, repo_name, urllib.parse.quote(ref, safe=""), urllib.parse.quote(path, safe="/"))
+        try:
+            body = _read_remote_raw(raw_url, headers, expected_host="raw.githubusercontent.com",
+                                    max_bytes=max(1, MAX_BYTES - total))
+        except Exception:
+            continue
+        encoded = body.encode("utf-8")
+        total += len(encoded)
+        if total > MAX_BYTES:
+            break
+        chunks.append("\\n\\n# FILE: " + path + "\\n" + body)
+    if not chunks:
+        raise ValueError("no supported text files could be read from this GitHub repository")
+    return "\\n".join(chunks)[:100000]
+
+def _read_remote_raw(url, headers, expected_host=None, max_bytes=MAX_BYTES):
+    parsed = _validate_public_https(url)
+    if expected_host and parsed.hostname != expected_host:
+        raise ValueError("unexpected GitHub raw-content host")
+    req = urllib.request.Request(url, headers=headers, method="GET")
+    opener = urllib.request.build_opener(type("NoRedirect", (urllib.request.HTTPRedirectHandler,), {
+        "redirect_request": lambda self, req, fp, code, msg, headers, newurl: None
+    })())
+    with opener.open(req, timeout=15) as response:
+        raw = response.read(min(max_bytes, MAX_BYTES) + 1)
+        if len(raw) > min(max_bytes, MAX_BYTES):
+            raise ValueError("remote file exceeds configured size limit")
+        content_type = response.headers.get("Content-Type", "")
+    return _clean_text(raw, content_type)
+
 def _read_remote(item):
     url = item["locator"]
     parsed = _validate_public_https(url)
@@ -194,6 +273,9 @@ def _read_remote(item):
         if not token:
             raise ValueError("configured credential environment variable is missing")
         headers["Authorization"] = "Bearer " + token
+    if item.get("kind") == "github_api":
+        return _read_github_repository(item, headers)
+    return _read_remote_raw(url, headers)
     req = urllib.request.Request(url, headers=headers, method="GET")
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, req, fp, code, msg, headers, newurl):
