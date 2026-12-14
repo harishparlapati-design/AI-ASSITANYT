@@ -196,7 +196,7 @@ def _github_tree_paths(payload):
             continue
         if os.path.splitext(path)[1].lower() not in ALLOWED_EXTENSIONS:
             continue
-        result.append(path)
+        result.append((path, str(entry.get("sha") or "")))
         if len(result) >= MAX_ITEMS:
             break
     return result
@@ -204,7 +204,8 @@ def _github_tree_paths(payload):
 def _read_github_repository(item, headers):
     parsed = urllib.parse.urlparse(item["locator"])
     if parsed.hostname == "raw.githubusercontent.com":
-        return _read_remote_raw(item["locator"], headers)
+        public_headers = {key: value for key, value in headers.items() if key.lower() != "authorization"}
+        return _read_remote_raw(item["locator"], public_headers, expected_host="raw.githubusercontent.com")
     parts = [urllib.parse.unquote(part) for part in parsed.path.split("/") if part]
     if len(parts) < 6 or parts[0] != "repos" or parts[3:5] != ["git", "trees"]:
         raise ValueError("GitHub repository sources must use /repos/{owner}/{repo}/git/trees/{branch}")
@@ -228,18 +229,31 @@ def _read_github_repository(item, headers):
     paths = _github_tree_paths(payload)
     chunks = []
     total = 0
-    for path in paths:
-        raw_url = "https://raw.githubusercontent.com/{}/{}/{}/{}".format(
-            owner, repo_name, urllib.parse.quote(ref, safe=""), urllib.parse.quote(path, safe="/"))
+    for path, blob_sha in paths:
+        if not blob_sha:
+            continue
+        blob_url = "https://api.github.com/repos/{}/{}/git/blobs/{}".format(
+            owner, repo_name, urllib.parse.quote(blob_sha, safe=""))
         try:
-            body = _read_remote_raw(raw_url, headers, expected_host="raw.githubusercontent.com",
-                                    max_bytes=max(1, MAX_BYTES - total))
+            req = urllib.request.Request(blob_url, headers={**headers, "Accept": "application/vnd.github+json"}, method="GET")
+            opener = urllib.request.build_opener(type("NoRedirect", (urllib.request.HTTPRedirectHandler,), {
+                "redirect_request": lambda self, req, fp, code, msg, headers, newurl: None
+            })())
+            with opener.open(req, timeout=15) as response:
+                blob_raw = response.read(min(MAX_BYTES - total, MAX_BYTES) + 1)
+            if len(blob_raw) > MAX_BYTES - total:
+                break
+            blob = json.loads(blob_raw.decode("utf-8", "replace"))
+            if blob.get("encoding") != "base64":
+                continue
+            import base64
+            decoded = base64.b64decode(blob.get("content", ""), validate=False)
+            if len(decoded) > MAX_BYTES - total:
+                break
+            body = _clean_text(decoded)
         except Exception:
             continue
-        encoded = body.encode("utf-8")
-        total += len(encoded)
-        if total > MAX_BYTES:
-            break
+        total += len(decoded)
         chunks.append("\\n\\n# FILE: " + path + "\\n" + body)
     if not chunks:
         raise ValueError("no supported text files could be read from this GitHub repository")
@@ -276,17 +290,6 @@ def _read_remote(item):
     if item.get("kind") == "github_api":
         return _read_github_repository(item, headers)
     return _read_remote_raw(url, headers)
-    req = urllib.request.Request(url, headers=headers, method="GET")
-    class NoRedirect(urllib.request.HTTPRedirectHandler):
-        def redirect_request(self, req, fp, code, msg, headers, newurl):
-            return None
-    opener = urllib.request.build_opener(NoRedirect)
-    with opener.open(req, timeout=15) as response:
-        raw = response.read(MAX_BYTES + 1)
-        if len(raw) > MAX_BYTES:
-            raise ValueError("remote source exceeds 2 MB limit")
-        content_type = response.headers.get("Content-Type", "")
-    return _clean_text(raw, content_type)
 
 def sync_source(source_id):
     data = _load()
