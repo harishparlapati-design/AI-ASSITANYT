@@ -15,7 +15,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from html import unescape
 
-from . import runtime_paths
+from . import runtime_paths, social_connectors
 
 MAX_BYTES = 2 * 1024 * 1024
 MAX_ITEMS = 100
@@ -77,6 +77,9 @@ def add_source(source_id, kind, locator, *, title="", token_env="", enabled=True
     locator = str(locator or "").strip()
     if not NAME_RE.fullmatch(source_id):
         return {"ok": False, "error": "source id must be 3-49 lowercase letters, digits, _ or -"}
+    provider = kind if kind in social_connectors.PROVIDERS else ""
+    if provider:
+        kind = "social_api"
     if kind not in ("file", "web", "rss", "social_api", "github_api"):
         return {"ok": False, "error": "unsupported source type"}
     if not locator or len(locator) > 2048:
@@ -96,7 +99,7 @@ def add_source(source_id, kind, locator, *, title="", token_env="", enabled=True
             return {"ok": False, "error": "sensitive file names cannot be indexed"}
     else:
         try:
-            parsed = _validate_public_https(locator)
+            parsed = social_connectors.validate_endpoint(provider, locator) if provider else _validate_public_https(locator)
         except ValueError as exc:
             return {"ok": False, "error": str(exc)}
         if kind == "github_api" and parsed.hostname.lower() not in ("api.github.com", "raw.githubusercontent.com"):
@@ -105,7 +108,7 @@ def add_source(source_id, kind, locator, *, title="", token_env="", enabled=True
         return {"ok": False, "error": "token_env must be an environment variable name, never a token"}
     data = _load()
     data["sources"][source_id] = {
-        "kind": kind, "locator": locator, "title": str(title or source_id)[:120],
+        "kind": kind, "provider": provider or None, "locator": locator, "title": str(title or source_id)[:120],
         "token_env": token_env, "enabled": bool(enabled), "owner": str(owner)[:80],
         "created": time.time(), "updated": time.time(), "last_sync": None,
         "last_status": "not_synced", "last_hash": "",
@@ -181,7 +184,10 @@ def _read_file(locator):
 def _read_remote(item):
     url = item["locator"]
     parsed = _validate_public_https(url)
-    headers = {"User-Agent": "Harry-LearningHub/1.0", "Accept": "text/plain,text/html,application/json,application/xml,application/rss+xml"}
+    user_agent = "Harry-LearningHub/1.0"
+    if item.get("provider") == "reddit":
+        user_agent = "HarryAI/1.0 (admin-authorized read-only learning)"
+    headers = {"User-Agent": user_agent, "Accept": "text/plain,text/html,application/json,application/xml,application/rss+xml"}
     env_name = item.get("token_env") or ""
     if env_name:
         token = os.environ.get(env_name, "")
