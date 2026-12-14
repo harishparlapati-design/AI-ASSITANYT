@@ -2083,6 +2083,28 @@ def install(app):
                                            "source_count": len(payload.get("source_ids") or [])})
         return jsonify(_scrub_tree(result)), (200 if result.get("ok") else 400)
 
+    @app.post("/api/admin/learning/skills/<skill_id>/approve")
+    @admin_required
+    def admin_learning_skill_approve(skill_id):
+        info = admin.request_admin()
+        if not re.fullmatch(r"[a-z][a-z0-9_-]{2,48}", str(skill_id or "")):
+            return jsonify({"error": "invalid skill id"}), 404
+        result = learning_hub.approve_skill(skill_id, approved_by=info["user_id"])
+        admin.get_admin_store().audit(info["user_id"], "learning_skill_approved",
+                                      {"skill_id": skill_id, "ok": bool(result.get("ok"))})
+        return jsonify(_scrub_tree(result)), (200 if result.get("ok") else 400)
+
+    @app.post("/api/admin/learning/skills/<skill_id>/revoke")
+    @admin_required
+    def admin_learning_skill_revoke(skill_id):
+        info = admin.request_admin()
+        if not re.fullmatch(r"[a-z][a-z0-9_-]{2,48}", str(skill_id or "")):
+            return jsonify({"error": "invalid skill id"}), 404
+        result = learning_hub.revoke_skill(skill_id)
+        admin.get_admin_store().audit(info["user_id"], "learning_skill_revoked",
+                                      {"skill_id": skill_id, "ok": bool(result.get("ok"))})
+        return jsonify(_scrub_tree(result)), (200 if result.get("ok") else 400)
+
     # Start the monitor only when the panel is opened; a desktop user who never
     # touches admin mode pays nothing for it.
     return app
