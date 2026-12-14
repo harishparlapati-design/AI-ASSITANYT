@@ -17,7 +17,7 @@ import re
 import secrets
 import time
 
-from . import admin, capabilities, config, monitoring, selfdev, selfheal, learning_hub
+from . import admin, capabilities, config, monitoring, selfdev, selfheal, learning_hub, social_connectors
 
 log = logging.getLogger("harry.adminui")
 
@@ -2014,6 +2014,11 @@ def install(app):
 
 
     # -- admin-managed Learning Hub ---------------------------------------
+
+    @app.get("/api/admin/learning/providers")
+    @admin_required
+    def admin_learning_providers():
+        return jsonify({"providers": _scrub_tree(social_connectors.list_providers())})
 
     @app.get("/api/admin/learning/sources")
     @admin_required
