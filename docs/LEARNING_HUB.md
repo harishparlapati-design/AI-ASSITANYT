@@ -52,7 +52,7 @@ All routes require an elevated administrator session and the existing CSRF token
 - `POST /api/admin/learning/sources` JSON: `{ "id", "kind", "locator", "title", "token_env" }`
 - `DELETE /api/admin/learning/sources/<id>`
 - `POST /api/admin/learning/sources/<id>/sync`
-- `GET /api/admin/learning/skills`
+- `GET /api/admin/learning/skills`\n- `POST /api/admin/learning/skills/<id>/approve` — activates the reviewed reference skill in ordinary Harry chat.\n- `POST /api/admin/learning/skills/<id>/revoke` — removes it from chat context.
 - `POST /api/admin/learning/skills/draft` JSON: `{ "source_ids": [], "skill_id", "instructions", "permissions": ["read","analyze"] }`
 
 ## Safety model
