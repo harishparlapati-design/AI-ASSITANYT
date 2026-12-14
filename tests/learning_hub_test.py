@@ -67,6 +67,17 @@ class LearningHubTests(unittest.TestCase):
                                                  "https://example.com/feed")["ok"])
         self.assertFalse(learning_hub.add_source("bad_reddit", "reddit",
                                                  "http://oauth.reddit.com/api/v1/me")["ok"])
+    def test_github_repository_tree_filters_secrets_and_binary_files(self):
+        payload = {"tree": [
+            {"type": "blob", "path": "README.md", "sha": "a" * 40},
+            {"type": "blob", "path": ".env", "sha": "b" * 40},
+            {"type": "blob", "path": "src/app.py", "sha": "c" * 40},
+            {"type": "blob", "path": "venv/lib/site.py", "sha": "d" * 40},
+            {"type": "blob", "path": "image.png", "sha": "e" * 40},
+            {"type": "tree", "path": "docs", "sha": "f" * 40},
+        ]}
+        paths = learning_hub._github_tree_paths(payload)
+        self.assertEqual([("README.md", "a" * 40), ("src/app.py", "c" * 40)], paths)
     def test_social_provider_rejects_credentials_in_url_query(self):
         self.assertRaises(ValueError, social_connectors.validate_endpoint,
                           "x", "https://api.x.com/2/users/me?access_token=leak")
