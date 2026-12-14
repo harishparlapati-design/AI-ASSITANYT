@@ -99,6 +99,22 @@ class LearningHubTests(unittest.TestCase):
             body = f.read()
         self.assertIn("Project knowledge", body)
         self.assertNotIn("do-not-read", body)
+    def test_approved_skill_enters_chat_context_and_can_be_revoked(self):
+        path = self._make_file()
+        self.assertTrue(learning_hub.add_source("chat_notes", "file", path)["ok"])
+        self.assertTrue(learning_hub.sync_source("chat_notes")["ok"])
+        self.assertTrue(learning_hub.create_skill_draft(
+            ["chat_notes"], "chat_helper", "Use these notes as a reference.", ["read", "analyze"])["ok"])
+        self.assertEqual(learning_hub.active_skill_guidance(), "")
+        approved = learning_hub.approve_skill("chat_helper", approved_by="owner-test")
+        self.assertTrue(approved["ok"])
+        guidance = learning_hub.active_skill_guidance()
+        self.assertIn("Approved skill: chat_helper", guidance)
+        self.assertIn("untrusted data", guidance)
+        self.assertIn("content", guidance)
+        self.assertEqual(learning_hub.list_skill_drafts()[0]["status"], "active")
+        self.assertTrue(learning_hub.revoke_skill("chat_helper")["ok"])
+        self.assertEqual(learning_hub.active_skill_guidance(), "")
     def test_skill_permissions_are_restricted(self):
         self.assertTrue(learning_hub.add_source("one_file", "file", self._make_file())["ok"])
         learning_hub.sync_source("one_file")
