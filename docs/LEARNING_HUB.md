@@ -10,7 +10,7 @@ synchronize permitted content, and create reviewable skill drafts.
 - `rss`: an HTTPS RSS/Atom endpoint.
 - `social_api`: an official platform API endpoint. Supply only an environment
   variable name for a bearer token; Harry never stores the token in its registry.
-- `github_api`: GitHub API or raw-content HTTPS endpoints.
+- `github_api`: GitHub repository tree endpoints (`https://api.github.com/repos/OWNER/REPO/git/trees/BRANCH`) for bounded recursive text-file ingestion, or a raw-content HTTPS endpoint for one file. Private repositories use a GitHub token configured through an environment variable.
 
 Social integrations must use official APIs and permissions granted by the account
 owner. This initial adapter is deliberately generic: each provider's OAuth consent,
