@@ -67,6 +67,9 @@ class LearningHubTests(unittest.TestCase):
                                                  "https://example.com/feed")["ok"])
         self.assertFalse(learning_hub.add_source("bad_reddit", "reddit",
                                                  "http://oauth.reddit.com/api/v1/me")["ok"])
+    def test_social_provider_rejects_credentials_in_url_query(self):
+        self.assertRaises(ValueError, social_connectors.validate_endpoint,
+                          "x", "https://api.x.com/2/users/me?access_token=leak")
     def test_blocks_loopback_and_private_remote_sources(self):
         self.assertFalse(learning_hub.add_source("loopback_api", "web", "https://127.0.0.1/admin")["ok"])
         self.assertFalse(learning_hub.add_source("local_api", "web", "https://service.local/api")["ok"])
