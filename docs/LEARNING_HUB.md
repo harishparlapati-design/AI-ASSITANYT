@@ -60,6 +60,8 @@ same Learning Hub reader. Only public repositories are accepted by this
 convenience flow. Issue and pull-request links are not treated as repositories.
 If ingestion fails, Harry is told not to claim that it read the repository.
 
+Approved skills are retrieved by lightweight local keyword relevance against the current chat task, rather than blindly injecting every stored skill into every response. This keeps unrelated reference material out of the prompt.
+
 The generated skill is **pending admin review**. It does not become available in
 future chats until an elevated administrator approves it through the existing
 Learning Hub API. Imported code is never executed. Repeating a link reuses the
