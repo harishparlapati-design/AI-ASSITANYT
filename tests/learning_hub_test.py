@@ -119,6 +119,26 @@ class LearningHubTests(unittest.TestCase):
         self.assertEqual(learning_hub.list_skill_drafts()[0]["status"], "active")
         self.assertTrue(learning_hub.revoke_skill("chat_helper")["ok"])
         self.assertEqual(learning_hub.active_skill_guidance(), "")
+    def test_approved_skills_are_retrieved_by_chat_query_relevance(self):
+        sources = {
+            "solar_notes": ("solar telescope spectral optics imaging"),
+            "robotics_notes": ("robotics actuator manipulator motor torque"),
+        }
+        for source_id, content in sources.items():
+            path = os.path.join(self.tmp.name, source_id + ".md")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(content)
+            self.assertTrue(learning_hub.add_source(source_id, "file", path)["ok"])
+            self.assertTrue(learning_hub.sync_source(source_id)["ok"])
+        self.assertTrue(learning_hub.create_skill_draft(
+            ["solar_notes"], "solar_reference", "Solar telescope optics reference.", ["read", "analyze"])["ok"])
+        self.assertTrue(learning_hub.create_skill_draft(
+            ["robotics_notes"], "robotics_reference", "Robotics actuator reference.", ["read", "analyze"])["ok"])
+        self.assertTrue(learning_hub.approve_skill("solar_reference", "owner-test")["ok"])
+        self.assertTrue(learning_hub.approve_skill("robotics_reference", "owner-test")["ok"])
+        guidance = learning_hub.active_skill_guidance(query="solar telescope optics")
+        self.assertIn("Approved skill: solar_reference", guidance)
+        self.assertNotIn("Approved skill: robotics_reference", guidance)
     def test_skill_permissions_are_restricted(self):
         self.assertTrue(learning_hub.add_source("one_file", "file", self._make_file())["ok"])
         learning_hub.sync_source("one_file")
