@@ -4,7 +4,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-_tmp = tempfile.TemporaryDirectory(prefix="harry-learning-api-")
+_tmp = tempfile.TemporaryDirectory(prefix="harry-learning-api-", ignore_cleanup_errors=True)
 os.environ.update({
     "HARRY_HOSTED": "1",
     "HARRY_SESSION_SECRET": "c" * 64,
