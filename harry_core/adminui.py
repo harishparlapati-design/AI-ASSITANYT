@@ -112,6 +112,7 @@ PAGE = r"""<!doctype html>
       <button data-tab="capabilities">Capabilities</button>
       <button data-tab="plugins">Plugins</button>
       <button data-tab="upgrades">Upgrades</button>
+      <button data-tab="learning">Learning Hub</button>
       <button data-tab="approvals">Approvals</button>
       <button data-tab="audit">Audit</button>
       <button data-tab="sessions">Sessions</button>
@@ -222,6 +223,44 @@ PAGE = r"""<!doctype html>
       </div>
       <div class="card" style="margin-top:14px"><h2>Upgrade history</h2><div id="upgrades"></div></div>
       <div class="card" style="margin-top:14px"><h2>Backups</h2><div id="backups"></div></div>
+    </section>
+
+    <section id="tab-learning" hidden>
+      <div class="card">
+        <h2>Knowledge sources</h2>
+        <p class="muted">Register local workspace files, HTTPS pages, RSS feeds, GitHub repositories, or official social APIs. Remote sources are read-only and bounded. Credentials are referenced by environment-variable name only.</p>
+        <div class="grid">
+          <div>
+            <label for="learnSourceId">Source ID</label><input id="learnSourceId" placeholder="project_docs">
+            <label for="learnKind">Source type</label>
+            <select id="learnKind">
+              <option value="file">Workspace file / folder</option><option value="web">HTTPS page / API</option>
+              <option value="rss">RSS / Atom</option><option value="github_api">GitHub repository API</option>
+              <option value="youtube">YouTube API</option><option value="instagram">Instagram Graph API</option>
+              <option value="reddit">Reddit API</option><option value="x">X API</option><option value="linkedin">LinkedIn API</option>
+            </select>
+            <label for="learnLocator">File path or HTTPS locator</label><input id="learnLocator" placeholder="docs/ or https://api.github.com/...">
+            <label for="learnTitle">Display title</label><input id="learnTitle" placeholder="Project documentation">
+            <label for="learnTokenEnv">Credential environment variable (optional)</label><input id="learnTokenEnv" placeholder="HARRY_SOCIAL_TOKEN">
+            <div class="row" style="margin-top:12px"><button class="primary" onclick="addLearningSource()">Register source</button><button onclick="loadLearning()">Refresh</button></div>
+          </div>
+          <div>
+            <h2>Approved provider catalog</h2><div id="learnProviders" class="muted">Loading provider policies…</div>
+          </div>
+        </div>
+        <div class="err" id="learnErr" hidden></div>
+        <div id="learnSources" style="margin-top:14px"></div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <h2>Create an administrator-customized skill</h2>
+        <p class="muted">Select synced source IDs, write the skill instructions, and choose non-executable reference permissions. New skills remain drafts until approved below.</p>
+        <label for="learnSourceIds">Synced source IDs (comma separated)</label><input id="learnSourceIds" placeholder="project_docs, chat_repo_abc123">
+        <label for="learnSkillId">Skill ID</label><input id="learnSkillId" placeholder="project_helper">
+        <label for="learnInstructions">Administrator instructions</label><textarea id="learnInstructions" rows="3" style="width:100%;font:inherit;padding:9px 11px;border-radius:9px;border:1px solid var(--line);background:#07101d;color:inherit" placeholder="Use these sources as technical references when answering project questions."></textarea>
+        <label for="learnPermissions">Permissions (read, analyze, draft only)</label><input id="learnPermissions" value="read,analyze">
+        <div class="row" style="margin-top:12px"><button class="primary" onclick="draftLearningSkill()">Create skill draft</button></div>
+        <div id="learnDrafts" style="margin-top:14px"></div>
+      </div>
     </section>
 
     <section id="tab-approvals" hidden>
@@ -448,6 +487,71 @@ async function rollback(id){
     alert('rolled back: '+(r.restored||0)+' files restored');}
   catch(e){alert('failed: '+e.message);}
   loadUpgrades();loadCaps();
+}
+
+async function loadLearning(){
+  showError('learnErr','');
+  try{
+    const [src,skills,providers]=await Promise.all([
+      api('/api/admin/learning/sources'),api('/api/admin/learning/skills'),
+      api('/api/admin/learning/providers')]);
+    $('learnSources').innerHTML=src.sources.length?'<table><tr><th>Source</th><th>Type</th><th>Status</th><th>Last sync</th><th></th></tr>'+
+      src.sources.map(x=>'<tr><td>'+esc(x.title||x.id)+'<div class="muted">'+esc(x.id)+'</div></td><td>'+esc(x.kind)+'</td>'+
+      '<td>'+esc(x.last_status||'not synced')+'</td><td class="muted">'+(x.last_sync?new Date(x.last_sync*1000).toLocaleString():'—')+'</td>'+
+      '<td><button onclick="syncLearningSource(\''+esc(x.id)+'\')">Sync</button> '+
+      '<button class="danger" onclick="removeLearningSource(\''+esc(x.id)+'\')">Remove</button></td></tr>').join('')+'</table>'
+      :'<p class="muted">No knowledge sources registered.</p>';
+    $('learnDrafts').innerHTML=skills.drafts.length?'<table><tr><th>Skill</th><th>Status</th><th>Updated</th><th></th></tr>'+
+      skills.drafts.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.status)+'</td><td class="muted">'+new Date(x.updated*1000).toLocaleString()+'</td><td>'+
+      (x.status==='active'?'<button class="danger" onclick="revokeLearningSkill(\''+esc(x.name)+'\')">Revoke</button>':
+      '<button class="primary" onclick="approveLearningSkill(\''+esc(x.name)+'\')">Approve</button>')+'</td></tr>').join('')+'</table>'
+      :'<p class="muted">No skill drafts yet.</p>';
+    $('learnProviders').innerHTML=(providers.providers||[]).map(p=>'<div style="margin:5px 0"><b>'+esc(p.label)+'</b><div>'+esc(p.limitations)+'</div></div>').join('');
+  }catch(e){showError('learnErr',e.message);}
+}
+async function addLearningSource(){
+  showError('learnErr','');
+  try{
+    await api('/api/admin/learning/sources',{method:'POST',body:{
+      id:$('learnSourceId').value,kind:$('learnKind').value,locator:$('learnLocator').value,
+      title:$('learnTitle').value,token_env:$('learnTokenEnv').value}});
+    $('learnSourceId').value='';$('learnLocator').value='';$('learnTitle').value='';
+    $('learnTokenEnv').value='';loadLearning();
+  }catch(e){showError('learnErr',e.message);}
+}
+async function syncLearningSource(id){
+  showError('learnErr','');
+  try{await api('/api/admin/learning/sources/'+encodeURIComponent(id)+'/sync',{method:'POST',body:{}});}
+  catch(e){showError('learnErr',e.message);}
+  loadLearning();
+}
+async function removeLearningSource(id){
+  if(!confirm('Remove this knowledge source? Existing skill drafts are retained.'))return;
+  try{await api('/api/admin/learning/sources/'+encodeURIComponent(id),{method:'DELETE',body:{}});}
+  catch(e){showError('learnErr',e.message);}
+  loadLearning();
+}
+async function draftLearningSkill(){
+  showError('learnErr','');
+  try{
+    const source_ids=$('learnSourceIds').value.split(',').map(x=>x.trim()).filter(Boolean);
+    const permissions=$('learnPermissions').value.split(',').map(x=>x.trim()).filter(Boolean);
+    await api('/api/admin/learning/skills/draft',{method:'POST',body:{
+      source_ids,skill_id:$('learnSkillId').value,
+      instructions:$('learnInstructions').value,permissions}});
+    $('learnSkillId').value='';loadLearning();
+  }catch(e){showError('learnErr',e.message);}
+}
+async function approveLearningSkill(id){
+  try{await api('/api/admin/learning/skills/'+encodeURIComponent(id)+'/approve',{method:'POST',body:{}});}
+  catch(e){showError('learnErr',e.message);}
+  loadLearning();
+}
+async function revokeLearningSkill(id){
+  if(!confirm('Revoke this skill from future chat context?'))return;
+  try{await api('/api/admin/learning/skills/'+encodeURIComponent(id)+'/revoke',{method:'POST',body:{}});}
+  catch(e){showError('learnErr',e.message);}
+  loadLearning();
 }
 
 async function loadApprovals(){
@@ -840,7 +944,7 @@ function renderOverview(o){
   ]);
 }
 
-const TAB_LOADERS={edith:loadEdith};
+const TAB_LOADERS={edith:loadEdith,learning:loadLearning};
 document.querySelectorAll('.tabs button').forEach(btn=>{
   btn.onclick=()=>{
     document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b===btn));
