@@ -161,6 +161,19 @@ class LearningHubTests(unittest.TestCase):
         self.assertIn("Approved skill: " + result["skill_id"],
                       learning_hub.active_skill_guidance())
 
+    def test_chat_github_ingestion_respects_hourly_repository_limit(self):
+        with mock.patch.object(learning_hub, "_github_repo_metadata",
+                               return_value={"default_branch": "main", "private": False}), \\
+             mock.patch.object(learning_hub, "_read_github_repository",
+                               return_value="Bounded repository text."), \\
+             mock.patch.object(learning_hub.time, "time", return_value=1800000000):
+            first = learning_hub.ingest_chat_github_link("https://github.com/octocat/Repo-One")
+            second = learning_hub.ingest_chat_github_link("https://github.com/octocat/Repo-Two")
+            third = learning_hub.ingest_chat_github_link("https://github.com/octocat/Repo-Three")
+        self.assertTrue(first["ok"], first)
+        self.assertTrue(second["ok"], second)
+        self.assertFalse(third["ok"])
+        self.assertIn("two new repositories per hour", third["error"])
     def test_chat_github_branch_link_uses_encoded_branch_name(self):
         with mock.patch.object(learning_hub, "_github_repo_metadata",
                                return_value={"default_branch": "main", "private": False}):
