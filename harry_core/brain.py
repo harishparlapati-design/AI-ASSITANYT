@@ -450,6 +450,12 @@ class Brain:
                     "status": "pending_admin_review",
                 })
             elif learned.get("recognized"):
+                github_learning_context = (
+                    "[GITHUB LINK NOT INGESTED] The supplied GitHub link could not be read: "
+                    + str(learned.get("error") or "unknown ingestion error")[:240]
+                    + ". Do not claim to have inspected this repository. Explain the limitation "
+                      "and ask for a public repository root, branch, or file link if needed."
+                )
                 log.info("GitHub chat learning skipped: %s", learned.get("error"))
         except Exception as e:
             # Learning is an enhancement; it must never prevent a normal reply.
