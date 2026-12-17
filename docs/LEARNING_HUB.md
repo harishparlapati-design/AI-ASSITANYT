@@ -65,6 +65,15 @@ Learning Hub API. Imported code is never executed. Repeating a link reuses the
 saved snapshot and preserves any administrator edits to its skill draft; an
 administrator can use the source sync endpoint when a refresh is wanted.
 
+## Administrator interface
+
+After signing in and completing the password/authenticator step-up at `/admin`,
+open the **Learning Hub** tab. It can register and sync sources, show the
+official social-provider policies, create drafts from selected synced sources
+with administrator-written instructions and limited permissions, approve a
+draft for future chat reference, or revoke it. All mutations use the existing
+admin session and CSRF checks and are recorded in the administrator audit log.
+
 ## Admin API
 
 All routes require an elevated administrator session and the existing CSRF token.
