@@ -767,7 +767,7 @@ Respond JSON: {{"analysis": "...", "strategy": "retry" | "alternative",
         # grants no execution or tool permissions.
         try:
             from . import learning_hub
-            skill_context = learning_hub.active_skill_guidance()
+            skill_context = learning_hub.active_skill_guidance(query=task.title[:1000])
             if skill_context:
                 messages.append({"role": "system", "content": skill_context})
         except Exception as e:
