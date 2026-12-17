@@ -346,6 +346,9 @@ def ingest_chat_github_link(message):
     try:
         metadata = _github_repo_metadata(owner, repo_name)
         branch = str(metadata["default_branch"])
+        if len(parts) > 3 and parts[2].lower() in ("tree", "blob") and parts[3]:
+            # GitHub encodes a slash inside a branch name as %2F; preserve it.
+            branch = parts[3]
         locator = "https://api.github.com/repos/{}/{}/git/trees/{}".format(
             urllib.parse.quote(owner, safe=""),
             urllib.parse.quote(repo_name, safe=""),
