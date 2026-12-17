@@ -19,6 +19,7 @@ from . import runtime_paths, social_connectors
 
 MAX_BYTES = 2 * 1024 * 1024
 MAX_ITEMS = 100
+MAX_CHAT_REPOSITORIES_PER_HOUR = 2
 NAME_RE = re.compile(r"^[a-z][a-z0-9_-]{2,48}$")
 SECRET_RE = re.compile(r"(?i)(api[_-]?key|access[_-]?token|password|secret)\s*[:=]\s*[^\s,;]+")
 ALLOWED_EXTENSIONS = {".txt", ".md", ".rst", ".json", ".yaml", ".yml", ".csv", ".html", ".htm", ".xml", ".py", ".js", ".ts", ".toml", ".ini"}
@@ -371,6 +372,17 @@ def ingest_chat_github_link(message):
         data = _load()
         existing = data["sources"].get(source_id)
         if not existing:
+            # The unauthenticated GitHub API has a small hourly quota. Keep
+            # chat-triggered ingestion bounded across the whole installation.
+            hour = int(time.time() // 3600)
+            usage = data.get("_chat_ingest_usage")
+            if not isinstance(usage, dict) or usage.get("hour") != hour:
+                usage = {"hour": hour, "count": 0}
+            if int(usage.get("count", 0)) >= MAX_CHAT_REPOSITORIES_PER_HOUR:
+                raise ValueError("chat repository learning is limited to two new repositories per hour; retry later")
+            usage["count"] = int(usage.get("count", 0)) + 1
+            data["_chat_ingest_usage"] = usage
+            _save(data)
             added = add_source(
                 source_id, "github_api", locator,
                 title="GitHub: {}/{}".format(owner, repo_name),
