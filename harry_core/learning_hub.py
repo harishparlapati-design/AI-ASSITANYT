@@ -337,7 +337,7 @@ def ingest_chat_github_link(message):
     an elevated administrator must review and approve the draft.
     """
     match = re.search(
-        r"https?://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)(?:/[^\s<>]*)?",
+        r"https?://github\.com(?:/[^\s<>]*)?",
         str(message or ""), re.IGNORECASE)
     if not match:
         return {"ok": False, "recognized": False}
