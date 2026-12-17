@@ -334,8 +334,10 @@ def ingest_chat_github_link(message):
     if parsed.scheme != "https" or (parsed.hostname or "").lower() != "github.com":
         return {"ok": False, "recognized": True, "error": "only HTTPS github.com repository links are supported"}
     parts = [urllib.parse.unquote(part) for part in parsed.path.split("/") if part]
-    if len(parts) < 2 or (len(parts) > 2 and parts[2].lower() not in ("tree", "blob")):
-        return {"ok": False, "recognized": False}
+    if len(parts) < 2:
+        return {"ok": False, "recognized": True, "error": "the GitHub link does not identify a repository"}
+    if len(parts) > 2 and parts[2].lower() not in ("tree", "blob"):
+        return {"ok": False, "recognized": True, "error": "only repository, branch, or file links are supported; issue and pull-request links are not ingested"}
     owner, repo_name = parts[0], parts[1]
     if repo_name.lower().endswith(".git"):
         repo_name = repo_name[:-4]
