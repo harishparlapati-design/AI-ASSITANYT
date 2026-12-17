@@ -119,6 +119,28 @@ class LearningHubTests(unittest.TestCase):
         self.assertTrue(learning_hub.add_source("one_file", "file", self._make_file())["ok"])
         learning_hub.sync_source("one_file")
         self.assertFalse(learning_hub.create_skill_draft(["one_file"], "bad_skill", permissions=["execute"])["ok"])
+    def test_chat_github_link_creates_bounded_pending_skill_and_context(self):
+        with mock.patch.object(learning_hub, "_github_repo_metadata",
+                               return_value={"default_branch": "main", "private": False}), \
+             mock.patch.object(learning_hub, "_read_github_repository",
+                               return_value="# Demo Repo\\nA useful feature."):
+            result = learning_hub.ingest_chat_github_link(
+                "Please learn this: https://github.com/octocat/Hello-World")
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["repository"], "octocat/Hello-World")
+        self.assertIn("PENDING ADMIN REVIEW", result["context"])
+        self.assertIn("A useful feature", result["context"])
+        self.assertEqual(learning_hub.active_skill_guidance(), "")
+        self.assertTrue(learning_hub.approve_skill(result["skill_id"], "owner-test")["ok"])
+        self.assertIn("Approved skill: " + result["skill_id"],
+                      learning_hub.active_skill_guidance())
+
+    def test_chat_github_link_ignores_issue_links_and_non_github_text(self):
+        self.assertFalse(learning_hub.ingest_chat_github_link(
+            "https://github.com/octocat/Hello-World/issues/1")["recognized"])
+        self.assertFalse(learning_hub.ingest_chat_github_link(
+            "please read this repository")["recognized"])
+
     def _make_file(self):
         path = os.path.join(self.tmp.name, "readme.txt")
         with open(path, "w", encoding="utf-8") as f: f.write("content")
