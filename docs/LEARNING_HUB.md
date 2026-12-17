@@ -54,7 +54,8 @@ It also saves the source and creates an administrator-reviewable Markdown skill
 draft automatically; no separate Learning Hub screen is required to trigger it.
 
 Chat-triggered ingestion is deliberately limited to 20 supported text files and
-512 KB per repository. Secrets and blocked paths/extensions are filtered by the
+512 KB per repository, with at most two new repositories per installation per hour
+to protect GitHub's unauthenticated API quota. Repeated links reuse the saved snapshot. Secrets and blocked paths/extensions are filtered by the
 same Learning Hub reader. Only public repositories are accepted by this
 convenience flow. Issue and pull-request links are not treated as repositories.
 If ingestion fails, Harry is told not to claim that it read the repository.
