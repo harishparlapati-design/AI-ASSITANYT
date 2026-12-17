@@ -208,6 +208,9 @@ class LearningHubTests(unittest.TestCase):
             "https://github.com/octocat/Hello-World/issues/1")
         self.assertTrue(issue["recognized"])
         self.assertIn("issue", issue["error"])
+        profile = learning_hub.ingest_chat_github_link("https://github.com/octocat")
+        self.assertTrue(profile["recognized"])
+        self.assertIn("does not identify a repository", profile["error"])
         self.assertFalse(learning_hub.ingest_chat_github_link(
             "please read this repository")["recognized"])
 
