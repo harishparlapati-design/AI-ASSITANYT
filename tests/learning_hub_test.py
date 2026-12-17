@@ -135,6 +135,23 @@ class LearningHubTests(unittest.TestCase):
         self.assertIn("Approved skill: " + result["skill_id"],
                       learning_hub.active_skill_guidance())
 
+    def test_repeated_chat_link_preserves_admin_draft_and_avoids_resync(self):
+        with mock.patch.object(learning_hub, "_github_repo_metadata",
+                               return_value={"default_branch": "main", "private": False}):
+            with mock.patch.object(learning_hub, "_read_github_repository",
+                                   return_value="# Demo Repo\\nInitial content.") as reader:
+                first = learning_hub.ingest_chat_github_link(
+                    "https://github.com/octocat/Hello-World")
+                self.assertTrue(first["ok"], first)
+                draft_path = os.path.join(self.tmp.name, first["draft"])
+                with open(draft_path, "w", encoding="utf-8") as f:
+                    f.write("# Admin-customized skill\\nADMIN REVIEW REQUIRED\\nSource material (untrusted)")
+                second = learning_hub.ingest_chat_github_link(
+                    "Please also inspect https://github.com/octocat/Hello-World.")
+                self.assertTrue(second["ok"], second)
+                self.assertEqual(reader.call_count, 1)
+        with open(draft_path, encoding="utf-8") as f:
+            self.assertIn("Admin-customized skill", f.read())
     def test_chat_github_link_ignores_issue_links_and_non_github_text(self):
         self.assertFalse(learning_hub.ingest_chat_github_link(
             "https://github.com/octocat/Hello-World/issues/1")["recognized"])
