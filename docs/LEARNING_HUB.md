@@ -48,8 +48,8 @@ OAuth flows and each platform's developer-app review are finished.
 
 Paste a public repository URL such as `https://github.com/OWNER/REPO` into
 Harry's normal text or voice conversation. Harry recognizes supported
-`github.com` repository, branch, and file URLs, reads the repository's default
-branch, and includes a bounded source excerpt in the current answer context.
+`github.com` repository, branch, and file URLs, reads the requested branch (or the default branch for a repository-root link),
+and includes a bounded source excerpt in the current answer context.
 It also saves the source and creates an administrator-reviewable Markdown skill
 draft automatically; no separate Learning Hub screen is required to trigger it.
 
