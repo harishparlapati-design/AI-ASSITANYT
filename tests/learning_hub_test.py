@@ -153,8 +153,10 @@ class LearningHubTests(unittest.TestCase):
         with open(draft_path, encoding="utf-8") as f:
             self.assertIn("Admin-customized skill", f.read())
     def test_chat_github_link_ignores_issue_links_and_non_github_text(self):
-        self.assertFalse(learning_hub.ingest_chat_github_link(
-            "https://github.com/octocat/Hello-World/issues/1")["recognized"])
+        issue = learning_hub.ingest_chat_github_link(
+            "https://github.com/octocat/Hello-World/issues/1")
+        self.assertTrue(issue["recognized"])
+        self.assertIn("issue", issue["error"])
         self.assertFalse(learning_hub.ingest_chat_github_link(
             "please read this repository")["recognized"])
 
