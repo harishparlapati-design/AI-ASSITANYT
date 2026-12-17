@@ -1,8 +1,11 @@
 """Verify a GitHub link shared in normal chat reaches the answer task context."""
+import os
+import sys
 import unittest
 from unittest import mock
 from contextlib import ExitStack
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from harry_core import brain as brain_module
 
 class _Conversation:
