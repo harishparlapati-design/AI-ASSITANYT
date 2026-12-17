@@ -130,6 +130,8 @@ class LearningHubTests(unittest.TestCase):
             f.write("EXTERNAL_PRIVATE_SENTINEL")
         folder = os.path.join(self.tmp.name, "linked_project")
         os.makedirs(folder)
+        with open(os.path.join(folder, "README.md"), "w", encoding="utf-8") as f:
+            f.write("INTERNAL_SAFE_SENTINEL")
         link = os.path.join(folder, "external.md")
         try:
             os.symlink(outside.name, link)
@@ -142,6 +144,7 @@ class LearningHubTests(unittest.TestCase):
             self.assertTrue(synced["ok"], synced)
             with open(os.path.join(self.tmp.name, synced["document"]), encoding="utf-8") as f:
                 indexed = f.read()
+            self.assertIn("INTERNAL_SAFE_SENTINEL", indexed)
             self.assertNotIn("EXTERNAL_PRIVATE_SENTINEL", indexed)
         finally:
             os.unlink(outside.name)
