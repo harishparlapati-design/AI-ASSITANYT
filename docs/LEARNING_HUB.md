@@ -44,6 +44,27 @@ Configure tokens only through the host's secret environment or a future encrypte
 credential manager. Do not advertise account linking as complete until those
 OAuth flows and each platform's developer-app review are finished.
 
+## Learn from a GitHub link in ordinary chat
+
+Paste a public repository URL such as `https://github.com/OWNER/REPO` into
+Harry's normal text or voice conversation. Harry recognizes supported
+`github.com` repository, branch, and file URLs, reads the repository's default
+branch, and includes a bounded source excerpt in the current answer context.
+It also saves the source and creates an administrator-reviewable Markdown skill
+draft automatically; no separate Learning Hub screen is required to trigger it.
+
+Chat-triggered ingestion is deliberately limited to 20 supported text files and
+512 KB per repository. Secrets and blocked paths/extensions are filtered by the
+same Learning Hub reader. Only public repositories are accepted by this
+convenience flow. Issue and pull-request links are not treated as repositories.
+If ingestion fails, Harry is told not to claim that it read the repository.
+
+The generated skill is **pending admin review**. It does not become available in
+future chats until an elevated administrator approves it through the existing
+Learning Hub API. Imported code is never executed. Repeating a link reuses the
+saved snapshot and preserves any administrator edits to its skill draft; an
+administrator can use the source sync endpoint when a refresh is wanted.
+
 ## Admin API
 
 All routes require an elevated administrator session and the existing CSRF token.
