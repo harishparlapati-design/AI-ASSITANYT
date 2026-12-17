@@ -163,13 +163,13 @@ class LearningHubTests(unittest.TestCase):
 
     def test_chat_github_ingestion_respects_hourly_repository_limit(self):
         with mock.patch.object(learning_hub, "_github_repo_metadata",
-                               return_value={"default_branch": "main", "private": False}), \\
-             mock.patch.object(learning_hub, "_read_github_repository",
-                               return_value="Bounded repository text."), \\
-             mock.patch.object(learning_hub.time, "time", return_value=1800000000):
-            first = learning_hub.ingest_chat_github_link("https://github.com/octocat/Repo-One")
-            second = learning_hub.ingest_chat_github_link("https://github.com/octocat/Repo-Two")
-            third = learning_hub.ingest_chat_github_link("https://github.com/octocat/Repo-Three")
+                               return_value={"default_branch": "main", "private": False}):
+            with mock.patch.object(learning_hub, "_read_github_repository",
+                                   return_value="Bounded repository text."):
+                with mock.patch.object(learning_hub.time, "time", return_value=1800000000):
+                    first = learning_hub.ingest_chat_github_link("https://github.com/octocat/Repo-One")
+                    second = learning_hub.ingest_chat_github_link("https://github.com/octocat/Repo-Two")
+                    third = learning_hub.ingest_chat_github_link("https://github.com/octocat/Repo-Three")
         self.assertTrue(first["ok"], first)
         self.assertTrue(second["ok"], second)
         self.assertFalse(third["ok"])
