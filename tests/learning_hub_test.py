@@ -123,6 +123,28 @@ class LearningHubTests(unittest.TestCase):
         self.assertTrue(learning_hub.add_source("one_file", "file", self._make_file())["ok"])
         learning_hub.sync_source("one_file")
         self.assertFalse(learning_hub.create_skill_draft(["one_file"], "bad_skill", permissions=["execute"])["ok"])
+    def test_directory_learning_never_follows_external_symlinks(self):
+        outside = tempfile.NamedTemporaryFile(delete=False)
+        outside.close()
+        with open(outside.name, "w", encoding="utf-8") as f:
+            f.write("EXTERNAL_PRIVATE_SENTINEL")
+        folder = os.path.join(self.tmp.name, "linked_project")
+        os.makedirs(folder)
+        link = os.path.join(folder, "external.md")
+        try:
+            os.symlink(outside.name, link)
+        except (OSError, NotImplementedError):
+            os.unlink(outside.name)
+            self.skipTest("symlink creation is not permitted on this runner")
+        try:
+            self.assertTrue(learning_hub.add_source("symlink_dir", "file", folder)["ok"])
+            synced = learning_hub.sync_source("symlink_dir")
+            self.assertTrue(synced["ok"], synced)
+            with open(os.path.join(self.tmp.name, synced["document"]), encoding="utf-8") as f:
+                indexed = f.read()
+            self.assertNotIn("EXTERNAL_PRIVATE_SENTINEL", indexed)
+        finally:
+            os.unlink(outside.name)
     def test_chat_github_link_creates_bounded_pending_skill_and_context(self):
         with mock.patch.object(learning_hub, "_github_repo_metadata",
                                return_value={"default_branch": "main", "private": False}), \
