@@ -44,12 +44,16 @@ class LearningHubTests(unittest.TestCase):
         self.assertTrue(learning_hub.add_source("project_notes", "file", source)["ok"])
         synced = learning_hub.sync_source("project_notes")
         self.assertTrue(synced["ok"])
-        self.assertNotIn("supersecret", open(os.path.join(self.tmp.name, synced["document"]), encoding="utf-8").read())
+        with open(os.path.join(self.tmp.name, synced["document"]), encoding="utf-8") as f:
+            indexed = f.read()
+        self.assertNotIn("supersecret", indexed)
         draft = learning_hub.create_skill_draft(["project_notes"], "project_helper",
                                                  "Use notes as factual references.", ["read", "analyze"])
         self.assertTrue(draft["ok"])
         self.assertEqual(draft["status"], "pending_admin_review")
-        self.assertIn("ADMIN REVIEW REQUIRED", open(os.path.join(self.tmp.name, draft["draft"]), encoding="utf-8").read())
+        with open(os.path.join(self.tmp.name, draft["draft"]), encoding="utf-8") as f:
+            draft_text = f.read()
+        self.assertIn("ADMIN REVIEW REQUIRED", draft_text)
     def test_all_five_social_providers_have_official_endpoint_allowlists(self):
         expected = {
             "youtube": "https://youtube.googleapis.com/youtube/v3/channels",
