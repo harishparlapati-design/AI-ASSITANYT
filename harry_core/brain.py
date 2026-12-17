@@ -434,6 +434,27 @@ class Brain:
         if admin_reply is not None:
             return finish(admin_reply, "admin_command")
 
+        # ---- ordinary-chat GitHub learning --------------------------------
+        # A shared public repository is read as bounded, untrusted reference
+        # material. The resulting skill stays pending until admin approval.
+        github_learning_context = ""
+        try:
+            from . import learning_hub
+            learned = learning_hub.ingest_chat_github_link(text)
+            if learned.get("ok"):
+                github_learning_context = learned.get("context", "")
+                events.emit("learning_source_ingested", {
+                    "source_id": learned.get("source_id"),
+                    "repository": learned.get("repository"),
+                    "skill_id": learned.get("skill_id"),
+                    "status": "pending_admin_review",
+                })
+            elif learned.get("recognized"):
+                log.info("GitHub chat learning skipped: %s", learned.get("error"))
+        except Exception as e:
+            # Learning is an enhancement; it must never prevent a normal reply.
+            log.warning("GitHub chat learning unavailable: %s", e)
+
         # ---- conversational self-development ----
         # An ordinary chat message can request an upgrade. Implementation is
         # automatic only inside a live, MFA-backed elevated owner session.
@@ -534,8 +555,11 @@ class Brain:
                         f"risk {plan.get('risk_level')}, budget "
                         f"{plan.get('budget_seconds')}s, "
                         f"{len(plan.get('acceptance_criteria') or [])} criteria")
+                task_input = text
+                if github_learning_context:
+                    task_input += "\n\n" + github_learning_context
                 task = self.engine.create_task(
-                    text, request_id=rid, understanding=understanding,
+                    task_input, request_id=rid, understanding=understanding,
                     plan=plan, team=(routing or {}).get("team_context"))
                 timing.mark("task_created")
                 log.info("[%s] task %s created", rid, task["id"])
