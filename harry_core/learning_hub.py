@@ -157,11 +157,22 @@ def _read_file(locator):
     chunks = []
     if os.path.isdir(path):
         for base, dirs, names in os.walk(path):
-            dirs[:] = [d for d in dirs if d not in BLOCKED_PARTS and not d.startswith(".")]
+            dirs[:] = [d for d in dirs if d not in BLOCKED_PARTS and not d.startswith(".")
+                       and not os.path.islink(os.path.join(base, d))]
             for name in sorted(names):
                 if name.lower() in SENSITIVE_NAMES or os.path.splitext(name)[1].lower() not in ALLOWED_EXTENSIONS:
                     continue
                 full = os.path.join(base, name)
+                # A workspace directory may contain a symlink to an external
+                # file. Never follow it while indexing a folder source.
+                real_full = os.path.realpath(full)
+                try:
+                    if os.path.commonpath([real_full, root]) != root:
+                        continue
+                except ValueError:
+                    continue
+                if os.path.islink(full):
+                    continue
                 try:
                     with open(full, "rb") as f:
                         raw = f.read(min(MAX_BYTES - total + 1, MAX_BYTES + 1))
