@@ -3,7 +3,9 @@ import os
 import shutil
 import subprocess
 import tempfile
+import sys
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from harry_core.adminui import PAGE
 
 node = shutil.which("node")
