@@ -63,6 +63,9 @@ jobs:
       - name: Learning Hub admin API and UI tests
         run: python tests/learning_admin_api_test.py
 
+      - name: Admin UI JavaScript syntax
+        run: python tests/admin_ui_js_syntax_test.py
+
       - name: Dashboard tests (deterministic, no model or hardware needed)
         run: python tests/dashboard_test.py
 
