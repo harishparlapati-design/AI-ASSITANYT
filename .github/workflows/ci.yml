@@ -69,6 +69,9 @@ jobs:
       - name: Live-chat GitHub learning integration
         run: python tests/chat_github_learning_test.py
 
+      - name: Public website content and privacy checks
+        run: python tests/site_smoke_test.py
+
       - name: Dashboard tests (deterministic, no model or hardware needed)
         run: python tests/dashboard_test.py
 
