@@ -57,6 +57,21 @@ jobs:
       - name: MFA-backed conversational autonomous upgrade tests
         run: python tests/conversational_autoupgrade_test.py
 
+      - name: Admin Learning Hub tests
+        run: python tests/learning_hub_test.py
+
+      - name: Learning Hub admin API and UI tests
+        run: python tests/learning_admin_api_test.py
+
+      - name: Admin UI JavaScript syntax
+        run: python tests/admin_ui_js_syntax_test.py
+
+      - name: Live-chat GitHub learning integration
+        run: python tests/chat_github_learning_test.py
+
+      - name: Public website content and privacy checks
+        run: python tests/site_smoke_test.py
+
       - name: Dashboard tests (deterministic, no model or hardware needed)
         run: python tests/dashboard_test.py
 

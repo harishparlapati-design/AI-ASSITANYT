@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b1020">
+  <meta name="description" content="Meet Harry — a personal AI assistant for voice, chat, practical tasks, memory and controlled automation.">
+  <title>Harry AI — Your personal AI assistant</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1020;--panel:#111a30;--panel2:#151f38;--line:#263451;--text:#f4f7ff;--muted:#a6b3cc;--cyan:#69e1d0;--blue:#8da8ff;--lime:#c6f28b}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 78% 0%,#1c3150 0,transparent 38%),var(--bg);color:var(--text);font-family:"DM Sans",sans-serif;line-height:1.6}
+    a{color:inherit}.wrap{width:min(1120px,calc(100% - 40px));margin:auto}.nav{height:76px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff12}.brand{display:flex;gap:12px;align-items:center;text-decoration:none;font:700 20px "Space Grotesk",sans-serif}.mark{width:38px;height:38px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(135deg,var(--cyan),var(--blue));color:#091321;font-weight:800}.navlinks{display:flex;gap:24px;align-items:center;color:var(--muted);font-size:14px}.navlinks a{text-decoration:none}.navlinks a:hover,.textlink:hover{color:var(--cyan)}.button{display:inline-flex;align-items:center;justify-content:center;padding:12px 18px;border-radius:12px;background:var(--cyan);color:#071521;text-decoration:none;font-weight:700;border:1px solid transparent;transition:transform .2s,filter .2s}.button:hover{transform:translateY(-2px);filter:brightness(1.06)}.button.secondary{background:transparent;border-color:#ffffff35;color:var(--text)}
+    .hero{padding:100px 0 88px;display:grid;grid-template-columns:1.1fr .9fr;gap:54px;align-items:center}.eyebrow{display:inline-flex;align-items:center;gap:9px;color:var(--cyan);font-size:12px;font-weight:700;letter-spacing:.15em;text-transform:uppercase}.dot{width:7px;height:7px;border-radius:50%;background:var(--lime);box-shadow:0 0 15px var(--lime)}h1,h2,h3{font-family:"Space Grotesk",sans-serif;line-height:1.12;letter-spacing:-.035em}h1{font-size:clamp(48px,7vw,76px);margin:22px 0}h1 span{background:linear-gradient(100deg,var(--cyan),var(--blue));-webkit-background-clip:text;background-clip:text;color:transparent}.lead{font-size:19px;line-height:1.7;color:var(--muted);max-width:600px}.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}.subnote{margin-top:18px;color:#8e9bb5;font-size:12px}
+    .visual{min-height:390px;position:relative;border:1px solid #ffffff1c;border-radius:28px;background:linear-gradient(145deg,#172643,#10182b 70%);padding:22px;box-shadow:0 35px 90px #0007;overflow:hidden}.visual:before{content:"";position:absolute;width:260px;height:260px;border-radius:50%;background:#69e1d022;filter:blur(35px);top:-100px;right:-70px}.window{position:relative;border:1px solid #ffffff1a;border-radius:18px;background:#0a1120e8;overflow:hidden}.windowbar{height:42px;border-bottom:1px solid #ffffff14;display:flex;align-items:center;padding:0 14px;gap:7px}.windowbar i{width:7px;height:7px;border-radius:50%;background:#62708c}.windowbar span{margin-left:auto;color:#7f8ca7;font-size:11px}.chat{padding:20px;display:grid;gap:15px}.bubble{max-width:88%;padding:13px 15px;border-radius:14px;font-size:13px}.user{justify-self:end;background:#20365a;color:#eaf1ff;border:1px solid #45628d}.harry{background:#16243b;border:1px solid #2d4566;color:#dce9ff}.tag{font-size:10px;color:var(--cyan);text-transform:uppercase;letter-spacing:.12em;margin-bottom:5px}.minirow{display:flex;gap:8px;flex-wrap:wrap}.mini{border:1px solid #ffffff20;border-radius:9px;padding:7px 10px;color:#b9c7df;font-size:10px}.status{position:absolute;bottom:20px;left:20px;right:20px;display:flex;justify-content:space-between;color:#92a1bd;font-size:11px}
+    section{padding:76px 0}.sectionhead{max-width:650px;margin-bottom:34px}.sectionhead h2{font-size:clamp(32px,4vw,46px);margin:12px 0}.sectionhead p{color:var(--muted);font-size:16px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.card{padding:24px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,#141f36,#0e1628)}.icon{width:42px;height:42px;display:grid;place-items:center;border-radius:13px;background:#69e1d018;color:var(--cyan);font-size:20px}.card h3{font-size:20px;margin:19px 0 9px}.card p{margin:0;color:var(--muted);font-size:14px}.band{background:#101a2d;border-block:1px solid #ffffff12}.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;counter-reset:step}.step{padding:23px;border-radius:16px;background:#ffffff06;border:1px solid #ffffff13}.step:before{counter-increment:step;content:"0" counter(step);font:700 13px "Space Grotesk";color:var(--cyan)}.step h3{font-size:18px;margin:14px 0 8px}.step p{font-size:14px;color:var(--muted);margin:0}.security{display:grid;grid-template-columns:.8fr 1.2fr;gap:50px;align-items:center}.security h2{font-size:clamp(32px,4vw,44px)}.security p{color:var(--muted)}.checks{display:grid;gap:12px}.check{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border:1px solid var(--line);border-radius:13px;background:#ffffff05}.check b{color:var(--cyan)}.check span{color:var(--muted);font-size:14px}.launch{padding:34px;border-radius:22px;background:linear-gradient(110deg,#17354a,#1b2948);border:1px solid #6fe1d055;display:flex;align-items:center;justify-content:space-between;gap:24px}.launch h2{font-size:30px;margin:0 0 8px}.launch p{margin:0;color:#bdcbe0}.footer{padding:32px 0 42px;color:#8795ae;font-size:13px}.footrow{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;border-top:1px solid #ffffff16;padding-top:22px}.footrow a{color:#b6c4dc;text-decoration:none}
+    @media(max-width:800px){.hero{grid-template-columns:1fr;padding:70px 0}.visual{min-height:350px}.grid{grid-template-columns:1fr 1fr}.security{grid-template-columns:1fr;gap:20px}.navlinks{gap:13px}.navlinks .hide{display:none}}@media(max-width:560px){.wrap{width:min(100% - 28px,1120px)}.nav{height:66px}.navlinks{font-size:12px}.navlinks .button{padding:9px 11px}.hero{padding:56px 0}.visual{padding:13px;min-height:330px}.grid,.steps{grid-template-columns:1fr}.launch{align-items:flex-start;flex-direction:column}.bubble{max-width:95%}section{padding:56px 0}}
+  </style>
+</head>
+<body>
+<header class="wrap nav">
+  <a class="brand" href="./" aria-label="Harry AI home"><span class="mark">H</span> Harry AI</a>
+  <nav class="navlinks" aria-label="Main navigation"><a class="hide" href="#features">Features</a><a class="hide" href="#security">Security</a><a href="privacy.html">Privacy</a><a class="button secondary" href="https://github.com/harishparlapati-design/AI-ASSITANYT" target="_blank" rel="noopener">View on GitHub ↗</a></nav>
+</header>
+<main>
+  <div class="wrap hero">
+    <div>
+      <div class="eyebrow"><span class="dot"></span> Personal AI · Built around your workflow</div>
+      <h1>Meet your AI.<br><span>Make it useful.</span></h1>
+      <p class="lead">Harry is a personal AI assistant designed to understand your goals, help with real tasks, remember useful context and keep you in control — through chat or voice.</p>
+      <div class="actions"><a class="button" href="https://github.com/harishparlapati-design/AI-ASSITANYT" target="_blank" rel="noopener">Explore the project ↗</a><a class="button secondary" href="#features">Discover Harry</a></div>
+      <p class="subnote">Open-source project · English, Telugu and Hindi workflows · Desktop-first, hosted web edition in preparation</p>
+    </div>
+    <div class="visual" aria-label="Illustration of a Harry chat interface">
+      <div class="window"><div class="windowbar"><i></i><i></i><i></i><span>HARRY / ASSISTANT</span></div>
+        <div class="chat">
+          <div class="bubble user">Help me organise this project and check what needs attention.</div>
+          <div class="bubble harry"><div class="tag">Harry · Thinking through the task</div>I'll inspect the project, map the next steps and verify each change before I report back.</div>
+          <div class="minirow"><span class="mini">Understand</span><span class="mini">Plan</span><span class="mini">Act</span><span class="mini">Verify</span></div>
+          <div class="bubble harry"><div class="tag">Task summary</div>Plan prepared. You stay in control of sensitive actions and approvals.</div>
+        </div>
+      </div>
+      <div class="status"><span>● Task-aware assistance</span><span>Control stays with you</span></div>
+    </div>
+  </div>
+  <section id="features" class="wrap">
+    <div class="sectionhead"><div class="eyebrow">What Harry brings together</div><h2>One assistant. Practical capabilities.</h2><p>Designed to connect conversation, tools and memory in one personal workspace — without hiding what it is doing.</p></div>
+    <div class="grid">
+      <article class="card"><div class="icon">✦</div><h3>Goal-based tasks</h3><p>Turn a request into a plan, carry out supported actions, check the result and explain what happened.</p></article>
+      <article class="card"><div class="icon">◉</div><h3>Chat and voice</h3><p>Use text or voice workflows, with multilingual support for English, Telugu and Hindi.</p></article>
+      <article class="card"><div class="icon">⌘</div><h3>Useful tools</h3><p>Work with files, research, system information, documents, reminders and other connected tools.</p></article>
+      <article class="card"><div class="icon">◎</div><h3>Persistent memory</h3><p>Keep relevant project context and preferences available across sessions, with controls to manage it.</p></article>
+      <article class="card"><div class="icon">↗</div><h3>Learning Hub</h3><p>Prepare knowledge from approved sources and turn it into administrator-reviewed reference skills.</p></article>
+      <article class="card"><div class="icon">▣</div><h3>Personal workspace</h3><p>A dashboard for conversations, tasks, approvals, system status and assistant controls.</p></article>
+    </div>
+  </section>
+  <div class="band"><section class="wrap">
+    <div class="sectionhead"><div class="eyebrow">A clear working cycle</div><h2>Understand. Act. Verify.</h2><p>Harry is designed to show its work instead of treating every request as an unexplained answer.</p></div>
+    <div class="steps">
+      <article class="step"><h3>Understand the goal</h3><p>Interpret the request and identify what information or permissions are needed.</p></article>
+      <article class="step"><h3>Plan and execute</h3><p>Choose supported tools and carry out the task within configured safety boundaries.</p></article>
+      <article class="step"><h3>Verify and report</h3><p>Check available evidence, recover from errors where possible and report the outcome honestly.</p></article>
+    </div>
+  </section></div>
+  <section id="security" class="wrap security">
+    <div><div class="eyebrow">Built with boundaries</div><h2>Autonomy with accountability.</h2><p>Personal AI should be useful without taking control away from its owner. Harry's design separates ordinary assistance from sensitive actions and protected upgrades.</p></div>
+    <div class="checks">
+      <div class="check"><b>✓</b><span><strong>Authentication and sessions</strong><br>Hosted access is designed around authenticated sessions.</span></div>
+      <div class="check"><b>✓</b><span><strong>CSRF and security headers</strong><br>Web requests use server-side protections and security headers.</span></div>
+      <div class="check"><b>✓</b><span><strong>Approval boundaries</strong><br>Imported knowledge is reference material; it cannot grant itself execution permissions.</span></div>
+      <div class="check"><b>✓</b><span><strong>Admin-controlled skills</strong><br>New learning remains pending until reviewed and approved by an administrator.</span></div>
+    </div>
+  </section>
+  <section class="wrap"><div class="launch"><div><h2>Start with the project.</h2><p>The public information site comes first. The hosted Harry app will be announced after deployment and live security checks.</p></div><a class="button" href="https://github.com/harishparlapati-design/AI-ASSITANYT" target="_blank" rel="noopener">Open GitHub ↗</a></div></section>
+</main>
+<footer class="wrap footer"><div class="footrow"><span>© <span id="year">2026</span> Harry AI · Personal AI assistant project</span><span><a href="privacy.html">Privacy</a> · <a href="https://github.com/harishparlapati-design/AI-ASSITANYT" target="_blank" rel="noopener">Source code</a></span></div></footer>
+</body>
+</html>

@@ -17,7 +17,7 @@ import re
 import secrets
 import time
 
-from . import admin, capabilities, config, monitoring, selfdev, selfheal
+from . import admin, capabilities, config, monitoring, selfdev, selfheal, learning_hub, social_connectors
 
 log = logging.getLogger("harry.adminui")
 
@@ -112,6 +112,7 @@ PAGE = r"""<!doctype html>
       <button data-tab="capabilities">Capabilities</button>
       <button data-tab="plugins">Plugins</button>
       <button data-tab="upgrades">Upgrades</button>
+      <button data-tab="learning">Learning Hub</button>
       <button data-tab="approvals">Approvals</button>
       <button data-tab="audit">Audit</button>
       <button data-tab="sessions">Sessions</button>
@@ -222,6 +223,44 @@ PAGE = r"""<!doctype html>
       </div>
       <div class="card" style="margin-top:14px"><h2>Upgrade history</h2><div id="upgrades"></div></div>
       <div class="card" style="margin-top:14px"><h2>Backups</h2><div id="backups"></div></div>
+    </section>
+
+    <section id="tab-learning" hidden>
+      <div class="card">
+        <h2>Knowledge sources</h2>
+        <p class="muted">Register local workspace files, HTTPS pages, RSS feeds, GitHub repositories, or official social APIs. Remote sources are read-only and bounded. Credentials are referenced by environment-variable name only.</p>
+        <div class="grid">
+          <div>
+            <label for="learnSourceId">Source ID</label><input id="learnSourceId" placeholder="project_docs">
+            <label for="learnKind">Source type</label>
+            <select id="learnKind">
+              <option value="file">Workspace file / folder</option><option value="web">HTTPS page / API</option>
+              <option value="rss">RSS / Atom</option><option value="github_api">GitHub repository API</option>
+              <option value="youtube">YouTube API</option><option value="instagram">Instagram Graph API</option>
+              <option value="reddit">Reddit API</option><option value="x">X API</option><option value="linkedin">LinkedIn API</option>
+            </select>
+            <label for="learnLocator">File path or HTTPS locator</label><input id="learnLocator" placeholder="docs/ or https://api.github.com/...">
+            <label for="learnTitle">Display title</label><input id="learnTitle" placeholder="Project documentation">
+            <label for="learnTokenEnv">Credential environment variable (optional)</label><input id="learnTokenEnv" placeholder="HARRY_SOCIAL_TOKEN">
+            <div class="row" style="margin-top:12px"><button class="primary" onclick="addLearningSource()">Register source</button><button onclick="loadLearning()">Refresh</button></div>
+          </div>
+          <div>
+            <h2>Approved provider catalog</h2><div id="learnProviders" class="muted">Loading provider policies…</div>
+          </div>
+        </div>
+        <div class="err" id="learnErr" hidden></div>
+        <div id="learnSources" style="margin-top:14px"></div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <h2>Create an administrator-customized skill</h2>
+        <p class="muted">Select synced source IDs, write the skill instructions, and choose non-executable reference permissions. New skills remain drafts until approved below.</p>
+        <label for="learnSourceIds">Synced source IDs (comma separated)</label><input id="learnSourceIds" placeholder="project_docs, chat_repo_abc123">
+        <label for="learnSkillId">Skill ID</label><input id="learnSkillId" placeholder="project_helper">
+        <label for="learnInstructions">Administrator instructions</label><textarea id="learnInstructions" rows="3" style="width:100%;font:inherit;padding:9px 11px;border-radius:9px;border:1px solid var(--line);background:#07101d;color:inherit" placeholder="Use these sources as technical references when answering project questions."></textarea>
+        <label for="learnPermissions">Permissions (read, analyze, draft only)</label><input id="learnPermissions" value="read,analyze">
+        <div class="row" style="margin-top:12px"><button class="primary" onclick="draftLearningSkill()">Create skill draft</button></div>
+        <div id="learnDrafts" style="margin-top:14px"></div>
+      </div>
     </section>
 
     <section id="tab-approvals" hidden>
@@ -448,6 +487,71 @@ async function rollback(id){
     alert('rolled back: '+(r.restored||0)+' files restored');}
   catch(e){alert('failed: '+e.message);}
   loadUpgrades();loadCaps();
+}
+
+async function loadLearning(){
+  showError('learnErr','');
+  try{
+    const [src,skills,providers]=await Promise.all([
+      api('/api/admin/learning/sources'),api('/api/admin/learning/skills'),
+      api('/api/admin/learning/providers')]);
+    $('learnSources').innerHTML=src.sources.length?'<table><tr><th>Source</th><th>Type</th><th>Status</th><th>Last sync</th><th></th></tr>'+
+      src.sources.map(x=>'<tr><td>'+esc(x.title||x.id)+'<div class="muted">'+esc(x.id)+'</div></td><td>'+esc(x.kind)+'</td>'+
+      '<td>'+esc(x.last_status||'not synced')+'</td><td class="muted">'+(x.last_sync?new Date(x.last_sync*1000).toLocaleString():'—')+'</td>'+
+      '<td><button onclick="syncLearningSource(\''+esc(x.id)+'\')">Sync</button> '+
+      '<button class="danger" onclick="removeLearningSource(\''+esc(x.id)+'\')">Remove</button></td></tr>').join('')+'</table>'
+      :'<p class="muted">No knowledge sources registered.</p>';
+    $('learnDrafts').innerHTML=skills.drafts.length?'<table><tr><th>Skill</th><th>Status</th><th>Updated</th><th></th></tr>'+
+      skills.drafts.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.status)+'</td><td class="muted">'+new Date(x.updated*1000).toLocaleString()+'</td><td>'+
+      (x.status==='active'?'<button class="danger" onclick="revokeLearningSkill(\''+esc(x.name)+'\')">Revoke</button>':
+      '<button class="primary" onclick="approveLearningSkill(\''+esc(x.name)+'\')">Approve</button>')+'</td></tr>').join('')+'</table>'
+      :'<p class="muted">No skill drafts yet.</p>';
+    $('learnProviders').innerHTML=(providers.providers||[]).map(p=>'<div style="margin:5px 0"><b>'+esc(p.label)+'</b><div>'+esc(p.limitations)+'</div></div>').join('');
+  }catch(e){showError('learnErr',e.message);}
+}
+async function addLearningSource(){
+  showError('learnErr','');
+  try{
+    await api('/api/admin/learning/sources',{method:'POST',body:{
+      id:$('learnSourceId').value,kind:$('learnKind').value,locator:$('learnLocator').value,
+      title:$('learnTitle').value,token_env:$('learnTokenEnv').value}});
+    $('learnSourceId').value='';$('learnLocator').value='';$('learnTitle').value='';
+    $('learnTokenEnv').value='';loadLearning();
+  }catch(e){showError('learnErr',e.message);}
+}
+async function syncLearningSource(id){
+  showError('learnErr','');
+  try{await api('/api/admin/learning/sources/'+encodeURIComponent(id)+'/sync',{method:'POST',body:{}});}
+  catch(e){showError('learnErr',e.message);}
+  loadLearning();
+}
+async function removeLearningSource(id){
+  if(!confirm('Remove this knowledge source? Existing skill drafts are retained.'))return;
+  try{await api('/api/admin/learning/sources/'+encodeURIComponent(id),{method:'DELETE',body:{}});}
+  catch(e){showError('learnErr',e.message);}
+  loadLearning();
+}
+async function draftLearningSkill(){
+  showError('learnErr','');
+  try{
+    const source_ids=$('learnSourceIds').value.split(',').map(x=>x.trim()).filter(Boolean);
+    const permissions=$('learnPermissions').value.split(',').map(x=>x.trim()).filter(Boolean);
+    await api('/api/admin/learning/skills/draft',{method:'POST',body:{
+      source_ids,skill_id:$('learnSkillId').value,
+      instructions:$('learnInstructions').value,permissions}});
+    $('learnSkillId').value='';loadLearning();
+  }catch(e){showError('learnErr',e.message);}
+}
+async function approveLearningSkill(id){
+  try{await api('/api/admin/learning/skills/'+encodeURIComponent(id)+'/approve',{method:'POST',body:{}});}
+  catch(e){showError('learnErr',e.message);}
+  loadLearning();
+}
+async function revokeLearningSkill(id){
+  if(!confirm('Revoke this skill from future chat context?'))return;
+  try{await api('/api/admin/learning/skills/'+encodeURIComponent(id)+'/revoke',{method:'POST',body:{}});}
+  catch(e){showError('learnErr',e.message);}
+  loadLearning();
 }
 
 async function loadApprovals(){
@@ -840,7 +944,7 @@ function renderOverview(o){
   ]);
 }
 
-const TAB_LOADERS={edith:loadEdith};
+const TAB_LOADERS={edith:loadEdith,learning:loadLearning};
 document.querySelectorAll('.tabs button').forEach(btn=>{
   btn.onclick=()=>{
     document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b===btn));
@@ -2010,6 +2114,99 @@ def install(app):
             result = devwork.cancel(run_id, actor=actor)
         else:
             return jsonify({"error": "unknown action"}), 404
+        return jsonify(_scrub_tree(result)), (200 if result.get("ok") else 400)
+
+
+    # -- admin-managed Learning Hub ---------------------------------------
+
+    @app.get("/api/admin/learning/providers")
+    @admin_required
+    def admin_learning_providers():
+        return jsonify({"providers": _scrub_tree(social_connectors.list_providers())})
+
+    @app.get("/api/admin/learning/sources")
+    @admin_required
+    def admin_learning_sources():
+        return jsonify({"sources": _scrub_tree(learning_hub.list_sources())})
+
+    @app.post("/api/admin/learning/sources")
+    @admin_required
+    def admin_learning_add_source():
+        info = admin.request_admin()
+        payload = request.get_json(silent=True) or {}
+        result = learning_hub.add_source(
+            payload.get("id"), payload.get("kind"), payload.get("locator"),
+            title=payload.get("title", ""), token_env=payload.get("token_env", ""),
+            owner=info["user_id"])
+        if result.get("ok"):
+            admin.get_admin_store().audit(info["user_id"], "learning_source_added",
+                                          {"source_id": result["source"]["id"],
+                                           "kind": result["source"]["kind"]})
+        return jsonify(_scrub_tree(result)), (200 if result.get("ok") else 400)
+
+    @app.delete("/api/admin/learning/sources/<source_id>")
+    @admin_required
+    def admin_learning_remove_source(source_id):
+        info = admin.request_admin()
+        if not re.fullmatch(r"[a-z][a-z0-9_-]{2,48}", str(source_id or "")):
+            return jsonify({"error": "invalid source id"}), 404
+        result = learning_hub.remove_source(source_id)
+        if result.get("ok"):
+            admin.get_admin_store().audit(info["user_id"], "learning_source_removed",
+                                          {"source_id": source_id})
+        return jsonify(result), (200 if result.get("ok") else 404)
+
+    @app.post("/api/admin/learning/sources/<source_id>/sync")
+    @admin_required
+    def admin_learning_sync_source(source_id):
+        info = admin.request_admin()
+        if not re.fullmatch(r"[a-z][a-z0-9_-]{2,48}", str(source_id or "")):
+            return jsonify({"error": "invalid source id"}), 404
+        result = learning_hub.sync_source(source_id)
+        admin.get_admin_store().audit(info["user_id"], "learning_source_sync",
+                                      {"source_id": source_id, "ok": bool(result.get("ok"))})
+        return jsonify(_scrub_tree(result)), (200 if result.get("ok") else 400)
+
+    @app.get("/api/admin/learning/skills")
+    @admin_required
+    def admin_learning_skills():
+        return jsonify({"drafts": _scrub_tree(learning_hub.list_skill_drafts())})
+
+    @app.post("/api/admin/learning/skills/draft")
+    @admin_required
+    def admin_learning_skill_draft():
+        info = admin.request_admin()
+        payload = request.get_json(silent=True) or {}
+        result = learning_hub.create_skill_draft(
+            payload.get("source_ids"), payload.get("skill_id"),
+            instructions=payload.get("instructions", ""),
+            permissions=payload.get("permissions", ["read"]))
+        if result.get("ok"):
+            admin.get_admin_store().audit(info["user_id"], "learning_skill_drafted",
+                                          {"skill_id": result["skill_id"],
+                                           "source_count": len(payload.get("source_ids") or [])})
+        return jsonify(_scrub_tree(result)), (200 if result.get("ok") else 400)
+
+    @app.post("/api/admin/learning/skills/<skill_id>/approve")
+    @admin_required
+    def admin_learning_skill_approve(skill_id):
+        info = admin.request_admin()
+        if not re.fullmatch(r"[a-z][a-z0-9_-]{2,48}", str(skill_id or "")):
+            return jsonify({"error": "invalid skill id"}), 404
+        result = learning_hub.approve_skill(skill_id, approved_by=info["user_id"])
+        admin.get_admin_store().audit(info["user_id"], "learning_skill_approved",
+                                      {"skill_id": skill_id, "ok": bool(result.get("ok"))})
+        return jsonify(_scrub_tree(result)), (200 if result.get("ok") else 400)
+
+    @app.post("/api/admin/learning/skills/<skill_id>/revoke")
+    @admin_required
+    def admin_learning_skill_revoke(skill_id):
+        info = admin.request_admin()
+        if not re.fullmatch(r"[a-z][a-z0-9_-]{2,48}", str(skill_id or "")):
+            return jsonify({"error": "invalid skill id"}), 404
+        result = learning_hub.revoke_skill(skill_id)
+        admin.get_admin_store().audit(info["user_id"], "learning_skill_revoked",
+                                      {"skill_id": skill_id, "ok": bool(result.get("ok"))})
         return jsonify(_scrub_tree(result)), (200 if result.get("ok") else 400)
 
     # Start the monitor only when the panel is opened; a desktop user who never
