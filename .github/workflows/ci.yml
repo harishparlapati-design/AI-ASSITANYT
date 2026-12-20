@@ -40,6 +40,10 @@ jobs:
       - name: Import every subsystem
         run: python tests/import_check.py
 
+      - name: Secure tunnel PowerShell syntax and guardrails
+        shell: pwsh
+        run: ./tests/check_secure_tunnel.ps1
+
       - name: Autonomous coding engine safety tests
         run: python tests/autonomous_coder_test.py
 
