@@ -13,8 +13,13 @@ $TunnelOut = Join-Path $LogDir 'cloudflared.out.log'
 $TunnelErr = Join-Path $LogDir 'cloudflared.err.log'
 
 $PythonCmd = Get-Command python -ErrorAction SilentlyContinue
+$VenvPython = Join-Path $ProjectRoot '.venv\Scripts\python.exe'
+$LegacyVenvPython = Join-Path $ProjectRoot 'venv\Scripts\python.exe'
+if (Test-Path -LiteralPath $VenvPython) { $PythonExe = $VenvPython }
+elseif (Test-Path -LiteralPath $LegacyVenvPython) { $PythonExe = $LegacyVenvPython }
+elseif ($PythonCmd) { $PythonExe = $PythonCmd.Source }
+else { throw 'Python is missing from PATH and no project virtual environment was found. Configure Harry first.' }
 $CloudflaredCmd = Get-Command cloudflared -ErrorAction SilentlyContinue
-if (-not $PythonCmd) { throw 'Python is missing from PATH. Install Python 3.10+ and configure Harry first.' }
 if (-not $CloudflaredCmd) { throw 'cloudflared is missing from PATH. Install Cloudflare Tunnel first.' }
 $versionText = (& $CloudflaredCmd.Source version 2>&1 | Out-String)
 if ($versionText -notmatch 'cloudflared version (\d+\.\d+\.\d+)') { throw "Could not determine cloudflared version: $versionText" }
@@ -47,7 +52,7 @@ try {
                 Start-Sleep -Seconds 2
             } else {
                 "[$(Get-Date -Format o)] Starting Harry UI on its configured loopback address." | Add-Content $HarryOut
-                $Harry = Start-Process -FilePath $PythonCmd.Source -ArgumentList @('main.py','--ui') -WorkingDirectory $ProjectRoot -PassThru -WindowStyle Hidden -RedirectStandardOutput $HarryOut -RedirectStandardError $HarryErr
+                $Harry = Start-Process -FilePath $PythonExe -ArgumentList @('main.py','--ui') -WorkingDirectory $ProjectRoot -PassThru -WindowStyle Hidden -RedirectStandardOutput $HarryOut -RedirectStandardError $HarryErr
             }
         }
 
