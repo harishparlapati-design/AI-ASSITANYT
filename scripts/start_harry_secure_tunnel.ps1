@@ -1,0 +1,61 @@
+[CmdletBinding()]
+param(
+    [string]$TokenFile = (Join-Path $env:LOCALAPPDATA 'Harry\secrets\cloudflared-token'),
+    [int]$Port = 8765
+)
+$ErrorActionPreference = 'Stop'
+$ProjectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$LogDir = Join-Path $env:LOCALAPPDATA 'Harry\logs'
+New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
+$HarryOut = Join-Path $LogDir 'tunnel-harry.out.log'
+$HarryErr = Join-Path $LogDir 'tunnel-harry.err.log'
+$TunnelOut = Join-Path $LogDir 'cloudflared.out.log'
+$TunnelErr = Join-Path $LogDir 'cloudflared.err.log'
+
+$PythonCmd = Get-Command python -ErrorAction SilentlyContinue
+$CloudflaredCmd = Get-Command cloudflared -ErrorAction SilentlyContinue
+if (-not $PythonCmd) { throw 'Python is missing from PATH. Install Python 3.10+ and configure Harry first.' }
+if (-not $CloudflaredCmd) { throw 'cloudflared is missing from PATH. Install Cloudflare Tunnel first.' }
+if (-not (Test-Path -LiteralPath $TokenFile -PathType Leaf)) {
+    throw "Tunnel token file missing: $TokenFile. Create a remotely-managed Cloudflare Tunnel and save its token in this file."
+}
+$token = (Get-Content -LiteralPath $TokenFile -Raw).Trim()
+if (-not $token) { throw 'Cloudflare tunnel token file is empty.' }
+$token = $null
+
+function Test-HarryPort {
+    $client = [System.Net.Sockets.TcpClient]::new()
+    try {
+        $result = $client.BeginConnect('127.0.0.1', $Port, $null, $null)
+        $ok = $result.AsyncWaitHandle.WaitOne(700)
+        if (-not $ok) { return $false }
+        $client.EndConnect($result)
+        return $true
+    } catch { return $false }
+    finally { $client.Dispose() }
+}
+
+$Harry = $null
+$Tunnel = $null
+try {
+    while ($true) {
+        if (-not (Test-HarryPort)) {
+            if ($Harry -and -not $Harry.HasExited) {
+                Start-Sleep -Seconds 2
+            } else {
+                "[$(Get-Date -Format o)] Starting Harry UI on its configured loopback address." | Add-Content $HarryOut
+                $Harry = Start-Process -FilePath $PythonCmd.Source -ArgumentList @('main.py','--ui') -WorkingDirectory $ProjectRoot -PassThru -WindowStyle Hidden -RedirectStandardOutput $HarryOut -RedirectStandardError $HarryErr
+            }
+        }
+
+        if (-not $Tunnel -or $Tunnel.HasExited) {
+            "[$(Get-Date -Format o)] Starting Cloudflare Tunnel (token value is never logged)." | Add-Content $TunnelOut
+            $Tunnel = Start-Process -FilePath $CloudflaredCmd.Source -ArgumentList @('tunnel','--no-autoupdate','run','--token-file',$TokenFile) -PassThru -WindowStyle Hidden -RedirectStandardOutput $TunnelOut -RedirectStandardError $TunnelErr
+        }
+        Start-Sleep -Seconds 5
+    }
+}
+finally {
+    if ($Tunnel -and -not $Tunnel.HasExited) { Stop-Process -Id $Tunnel.Id -Force -ErrorAction SilentlyContinue }
+    if ($Harry -and -not $Harry.HasExited) { Stop-Process -Id $Harry.Id -Force -ErrorAction SilentlyContinue }
+}
