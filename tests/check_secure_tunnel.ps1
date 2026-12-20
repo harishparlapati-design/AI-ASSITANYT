@@ -18,6 +18,11 @@ $runner = Get-Content -Raw -LiteralPath $paths[0]
 if ($runner -notmatch '127\.0\.0\.1') { throw 'Tunnel runner must use a loopback-only origin check.' }
 if ($runner -notmatch '--token-file') { throw 'Tunnel runner must use token-file authentication.' }
 if ($runner -match '(?<!-)--token\s') { throw 'Tunnel runner must not pass the raw token on the command line.' }
+if ($runner -match 'Get-Content[^\r\n]*TokenFile') { throw 'Tunnel runner must not read the secret token into PowerShell memory.' }
+if ($runner -notmatch 'Length -eq 0') { throw 'Tunnel runner must reject an empty token file.' }
+$installer = Get-Content -Raw -LiteralPath $paths[1]
+if ($installer -notmatch 'WindowsIdentity\]::GetCurrent\(\)\.Name') { throw 'Installer must use the canonical current Windows identity.' }
+if ($installer -notmatch 'LogonType Interactive') { throw 'Scheduled task must run only in the interactive user session.' }
 $guide = Get-Content -Raw -LiteralPath (Join-Path $root 'docs\SECURE_PC_TUNNEL.md')
 if ($guide -notmatch 'Cloudflare Access') { throw 'Setup guide must require Cloudflare Access.' }
 if ($guide -notmatch '11434') { throw 'Setup guide must warn against exposing Ollama.' }
