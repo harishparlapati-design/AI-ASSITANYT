@@ -19,9 +19,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Could not secure the Cloudflare token file ACL
 $TaskName = 'HarryAI-SecureTunnel'
 $Arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + $Runner + '"'
 $Action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $Arguments -WorkingDirectory $ProjectRoot
-$Trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
+$Trigger = New-ScheduledTaskTrigger -AtLogOn -User $identity
 $Settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1)
-$Principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
+$Principal = New-ScheduledTaskPrincipal -UserId $identity -LogonType Interactive -RunLevel Limited
 Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger $Trigger -Settings $Settings -Principal $Principal -Description 'Runs local Harry UI and its outbound Cloudflare Tunnel.' -Force | Out-Null
 Start-ScheduledTask -TaskName $TaskName
 Write-Host "Installed and started $TaskName."
