@@ -27,9 +27,7 @@ if ([version]$Matches[1] -lt [version]'2025.4.0') { throw "cloudflared 2025.4.0 
 if (-not (Test-Path -LiteralPath $TokenFile -PathType Leaf)) {
     throw "Tunnel token file missing: $TokenFile. Create a remotely-managed Cloudflare Tunnel and save its token in this file."
 }
-$token = (Get-Content -LiteralPath $TokenFile -Raw).Trim()
-if (-not $token) { throw 'Cloudflare tunnel token file is empty.' }
-$token = $null
+if ((Get-Item -LiteralPath $TokenFile).Length -eq 0) { throw 'Cloudflare tunnel token file is empty.' }
 
 function Test-HarryPort {
     $client = [System.Net.Sockets.TcpClient]::new()
