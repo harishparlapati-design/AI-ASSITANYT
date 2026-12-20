@@ -16,6 +16,9 @@ $PythonCmd = Get-Command python -ErrorAction SilentlyContinue
 $CloudflaredCmd = Get-Command cloudflared -ErrorAction SilentlyContinue
 if (-not $PythonCmd) { throw 'Python is missing from PATH. Install Python 3.10+ and configure Harry first.' }
 if (-not $CloudflaredCmd) { throw 'cloudflared is missing from PATH. Install Cloudflare Tunnel first.' }
+$versionText = (& $CloudflaredCmd.Source version 2>&1 | Out-String)
+if ($versionText -notmatch 'cloudflared version (\d+\.\d+\.\d+)') { throw "Could not determine cloudflared version: $versionText" }
+if ([version]$Matches[1] -lt [version]'2025.4.0') { throw "cloudflared 2025.4.0 or later is required for --token-file. Found $($Matches[1])." }
 if (-not (Test-Path -LiteralPath $TokenFile -PathType Leaf)) {
     throw "Tunnel token file missing: $TokenFile. Create a remotely-managed Cloudflare Tunnel and save its token in this file."
 }
