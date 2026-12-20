@@ -4,7 +4,8 @@ $ErrorActionPreference = 'Stop'
 $ProjectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $Runner = Join-Path $PSScriptRoot 'start_harry_secure_tunnel.ps1'
 if (-not (Test-Path -LiteralPath $Runner)) { throw "Runner not found: $Runner" }
-if (-not (Get-Command python -ErrorAction SilentlyContinue)) { throw 'Python 3.10+ is required and must be on PATH.' }
+$HasPython = (Get-Command python -ErrorAction SilentlyContinue) -or (Test-Path -LiteralPath (Join-Path $ProjectRoot '.venv\Scripts\python.exe')) -or (Test-Path -LiteralPath (Join-Path $ProjectRoot 'venv\Scripts\python.exe'))
+if (-not $HasPython) { throw 'Python 3.10+ or a project virtual environment is required.' }
 if (-not (Get-Command cloudflared -ErrorAction SilentlyContinue)) { throw 'Install cloudflared and ensure it is on PATH before installing this task.' }
 $SecretDir = Join-Path $env:LOCALAPPDATA 'Harry\secrets'
 $TokenFile = Join-Path $SecretDir 'cloudflared-token'
