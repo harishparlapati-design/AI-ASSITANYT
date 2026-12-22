@@ -20,7 +20,9 @@ def _safe_path(relative_path: str) -> Path:
     candidate = (ROOT / relative_path).resolve()
     if candidate != ROOT and ROOT not in candidate.parents:
         raise ValueError("Path is outside the HARRY repository")
-    if any(part.lower() in DENIED_PARTS for part in candidate.relative_to(ROOT).parts):
+    parts = candidate.relative_to(ROOT).parts
+    if any(part.lower() in DENIED_PARTS or part.lower().startswith(".env.")
+           for part in parts):
         raise ValueError("This path is excluded from MCP access")
     return candidate
 
@@ -38,7 +40,16 @@ def list_harry_files(directory: str = ".", limit: int = 200) -> list[str]:
     limit = max(1, min(int(limit), 200))
     results = []
     for path in sorted(folder.rglob("*")):
-        if any(part.lower() in DENIED_PARTS for part in path.relative_to(ROOT).parts):
+        parts = path.relative_to(ROOT).parts
+        if any(part.lower() in DENIED_PARTS or part.lower().startswith(".env.")
+               for part in parts):
+            continue
+        # Never follow a symlink that resolves outside the project.
+        try:
+            resolved = path.resolve()
+            if resolved != ROOT and ROOT not in resolved.parents:
+                continue
+        except OSError:
             continue
         if path.is_file() and path.suffix.lower() in ALLOWED_SUFFIXES:
             results.append(path.relative_to(ROOT).as_posix())
