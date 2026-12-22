@@ -199,6 +199,10 @@ def create_app():
                     sections.append(f"[Read-only source archive {file_id}]\n" +
                                     ("\n\n".join(parts) if parts else
                                      "No supported text/source files were found."))
+                elif ext in (".mp3", ".wav", ".m4a", ".mp4", ".webm"):
+                    sections.append(
+                        f"[Media attachment {file_id}: uploaded successfully, but automatic "
+                        "audio/video transcription is not configured in this build.]")
                 else:
                     body = documents.extract_text(path, max_chars=12000)
                     sections.append(f"[Document/source attachment {file_id}]\n{body}")
