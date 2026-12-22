@@ -19,7 +19,7 @@ import threading
 import time
 from collections import Counter
 
-from . import config, runtime_paths
+from . import config, runtime_paths, tenant
 
 log = logging.getLogger("harry.memory")
 _lock = threading.RLock()
@@ -35,6 +35,11 @@ _STOPWORDS = set(
 
 def _data_path(*parts):
     d = os.path.join(runtime_paths.workspace_root(), config.CONFIG.get("data_dir", "data"))
+    if not tenant.is_local():
+        # Hosted: every account keeps its own memory files under its tenant
+        # folder so one signed-in user can never read another user's memories
+        # or conversation history.
+        d = os.path.join(d, "tenants", tenant.current())
     os.makedirs(d, exist_ok=True)
     return os.path.join(d, *parts)
 
@@ -275,11 +280,16 @@ class MemorySystem:
         }
 
 
-_memory = None
+_memories = {}
+_memories_lock = threading.Lock()
 
 
 def get_memory():
-    global _memory
-    if _memory is None:
-        _memory = MemorySystem()
-    return _memory
+    """One memory system per tenant, so hosted users stay isolated."""
+    name = tenant.current()
+    with _memories_lock:
+        memory = _memories.get(name)
+        if memory is None:
+            memory = MemorySystem()
+            _memories[name] = memory
+        return memory

@@ -25,7 +25,7 @@ import time
 import uuid
 from datetime import datetime
 
-from . import config, events, timing
+from . import config, events, tenant, timing
 from .memory import get_memory
 from .speech import get_speaker
 from .task_engine import get_engine
@@ -640,11 +640,16 @@ class Brain:
         return "\n".join(lines)
 
 
-_brain = None
+_brains = {}
+_brains_lock = threading.Lock()
 
 
 def get_brain():
-    global _brain
-    if _brain is None:
-        _brain = Brain()
-    return _brain
+    """One brain per tenant; its memory and task engine follow the tenant."""
+    name = tenant.current()
+    with _brains_lock:
+        brain = _brains.get(name)
+        if brain is None:
+            brain = Brain()
+            _brains[name] = brain
+        return brain

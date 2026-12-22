@@ -60,6 +60,9 @@ jobs:
       - name: Dashboard tests (deterministic, no model or hardware needed)
         run: python tests/dashboard_test.py
 
+      - name: Hosted multi-account isolation tests
+        run: python tests/tenant_isolation_test.py
+
       - name: Smoke tests (live-model checks skip when Ollama is absent)
         run: python tests/smoke_test.py
 
