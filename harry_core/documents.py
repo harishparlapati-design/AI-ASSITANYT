@@ -24,7 +24,7 @@ log = logging.getLogger("harry.documents")
 
 TEXT_EXTENSIONS = {".txt", ".md", ".markdown", ".log", ".json", ".csv", ".tsv",
                    ".py", ".js", ".ts", ".html", ".htm", ".xml", ".yaml", ".yml",
-                   ".ini", ".cfg", ".rst"}
+                   ".ini", ".cfg", ".rst", ".css", ".toml", ".sql", ".sh", ".ps1", ".bat"}
 
 _NS_WORD = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _NS_SHEET = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
@@ -78,6 +78,24 @@ def _read_xlsx(path):
         return "\n\n".join(out)
 
 
+def _read_pptx(path):
+    """Extract slide text from a PowerPoint OOXML package without executing macros."""
+    with zipfile.ZipFile(path) as z:
+        slides = sorted(
+            name for name in z.namelist()
+            if re.fullmatch(r"ppt/slides/slide[0-9]+\.xml", name)
+        )
+        out = []
+        ns = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+        for index, name in enumerate(slides[:40], 1):
+            root = ElementTree.fromstring(z.read(name))
+            chunks = [node.text or "" for node in root.iter(ns + "t")]
+            text = " ".join(part.strip() for part in chunks if part.strip())
+            if text:
+                out.append(f"--- slide {index} ---\n{text}")
+        return "\n\n".join(out)
+
+
 def _read_pdf(path):
     try:
         from pypdf import PdfReader
@@ -105,6 +123,8 @@ def extract_text(path, max_chars=20000):
         return _read_docx(path)[:max_chars]
     if ext in (".xlsx", ".xlsm"):
         return _read_xlsx(path)[:max_chars]
+    if ext == ".pptx":
+        return _read_pptx(path)[:max_chars]
     if ext == ".pdf":
         return _read_pdf(path)[:max_chars]
     raise RuntimeError(f"unsupported document type: {ext or 'unknown'}")
