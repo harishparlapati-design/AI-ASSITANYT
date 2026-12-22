@@ -40,6 +40,9 @@ jobs:
           python -m py_compile harry_core/mcp_server.py
           python -c "from harry_core.mcp_server import mcp; print(mcp.name)"
 
+      - name: Test read-only MCP filesystem boundaries
+        run: python tests/mcp_server_test.py
+
       - name: Byte-compile every module
         run: python -m compileall -q harry_core main.py tests tools
 
