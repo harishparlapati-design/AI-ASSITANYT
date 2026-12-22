@@ -480,7 +480,7 @@ function currentStreamBubble() {
 }
 async function send(text) {
   const message = String(text || '').trim();
-  if (!message || state.busy) return;
+  if ((!message && !state.attachments.length) || state.busy) return;
   if (!state.current) {
     try {
       const created = await api('/api/conversations', {method: 'POST', body: {}});
