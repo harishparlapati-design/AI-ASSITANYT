@@ -6,11 +6,23 @@ Only exposes bounded project inspection; it does not execute commands or edit fi
 from __future__ import annotations
 
 import os
+import subprocess
+import sys
 from pathlib import Path
 from mcp.server.fastmcp import FastMCP
 
 ROOT = Path(os.environ.get("HARRY_ROOT", Path(__file__).resolve().parents[1])).resolve()
 MAX_FILE_BYTES = 200_000
+MAX_CHECK_TIMEOUT = 300
+MAX_CHECK_OUTPUT = 20_000
+SAFE_CHECKS = {
+    "compile": [sys.executable, "-m", "compileall", "-q", "harry_core", "main.py", "tests", "tools"],
+    "imports": [sys.executable, "tests/import_check.py"],
+    "mcp-security": [sys.executable, "tests/mcp_server_test.py"],
+    "coder-safety": [sys.executable, "tests/autonomous_coder_test.py"],
+    "dashboard": [sys.executable, "tests/dashboard_test.py"],
+    "diagnostics": [sys.executable, "main.py", "--check"],
+}
 ALLOWED_SUFFIXES = {".py", ".md", ".toml", ".ini", ".cfg", ".json", ".yaml", ".yml", ".txt", ".ps1", ".bat", ".js", ".ts", ".html", ".css"}
 DENIED_PARTS = {".git", ".venv", "venv", "__pycache__", "node_modules", "data", "logs", "secrets", ".env"}
 
@@ -56,6 +68,34 @@ def list_harry_files(directory: str = ".", limit: int = 200) -> list[str]:
             if len(results) >= limit:
                 break
     return results
+
+@mcp.tool()
+def run_harry_check(check: str, timeout_seconds: int = 120) -> dict:
+    """Run one named, fixed HARRY diagnostic/test command; arbitrary commands are never accepted."""
+    name = str(check or "").strip().lower()
+    if name not in SAFE_CHECKS:
+        raise ValueError("Unknown check. Allowed checks: " + ", ".join(sorted(SAFE_CHECKS)))
+    try:
+        timeout = max(1, min(int(timeout_seconds), MAX_CHECK_TIMEOUT))
+    except (TypeError, ValueError):
+        raise ValueError("timeout_seconds must be an integer")
+    try:
+        completed = subprocess.run(list(SAFE_CHECKS[name]), cwd=str(ROOT),
+                                   capture_output=True, text=True, encoding="utf-8",
+                                   errors="replace", timeout=timeout, shell=False)
+        stdout = completed.stdout or ""
+        stderr = completed.stderr or ""
+        return {"check": name, "ok": completed.returncode == 0,
+                "exit_code": completed.returncode, "timed_out": False,
+                "stdout": stdout[-MAX_CHECK_OUTPUT:],
+                "stderr": stderr[-MAX_CHECK_OUTPUT:],
+                "output_truncated": len(stdout) > MAX_CHECK_OUTPUT or len(stderr) > MAX_CHECK_OUTPUT}
+    except subprocess.TimeoutExpired as exc:
+        return {"check": name, "ok": False, "exit_code": None, "timed_out": True,
+                "stdout": str(exc.stdout or "")[-MAX_CHECK_OUTPUT:],
+                "stderr": str(exc.stderr or "")[-MAX_CHECK_OUTPUT:],
+                "output_truncated": False}
+
 
 @mcp.tool()
 def read_harry_file(path: str) -> str:
