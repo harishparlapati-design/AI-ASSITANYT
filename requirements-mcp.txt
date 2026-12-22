@@ -1,2 +1,1 @@
--r requirements.txt
 mcp>=1.9,<2
