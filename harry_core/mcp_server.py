@@ -1,7 +1,8 @@
-"""Read-only MCP bridge for Freebuff to inspect a local HARRY checkout.
+"""Bounded local MCP bridge for Freebuff to inspect and diagnose a HARRY checkout.
 
 Run from the repository root with: python -m harry_core.mcp_server
-Only exposes bounded project inspection; it does not execute commands or edit files.
+Exposes bounded source inspection and a fixed allowlist of diagnostic commands.
+It never exposes arbitrary shell execution, arbitrary file writes, or secrets.
 """
 from __future__ import annotations
 
