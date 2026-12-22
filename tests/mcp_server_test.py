@@ -1,8 +1,14 @@
 """Security tests for the read-only HARRY MCP filesystem boundary."""
+import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+
+# Running this file directly sets sys.path[0] to tests/, not the repository root.
+# Add the checkout root explicitly so CI and local invocation resolve harry_core.
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+if str(REPOSITORY_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPOSITORY_ROOT))
 
 from harry_core import mcp_server
 
