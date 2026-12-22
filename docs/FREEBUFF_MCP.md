@@ -13,6 +13,6 @@ HARRY exposes a deliberately read-only MCP server for local project inspection. 
 4. In Freebuff → Integrations → Custom MCP → This computer, set Name to `HARRY` and command to `python`, with arguments `-m harry_core.mcp_server` and working directory set to the repository root (if the UI offers that field).
 5. If Freebuff only accepts a single npx command, do not substitute a generic filesystem server. Use the local Python command through its supported command/args fields, or wait for an npm wrapper release.
 
-The server uses stdio and only runs while Freebuff is open. It resolves the repository root from the installed module; `HARRY_ROOT` can override it. The three tools are `harry_project_info`, `list_harry_files`, and `read_harry_file`.
+The server uses stdio and only runs while Freebuff is open. It resolves the repository root from the installed module; `HARRY_ROOT` can override it. The read-only tools are `harry_project_info`, `list_harry_files`, and `read_harry_file`. The `run_harry_check` tool can also run a fixed allowlist of local checks: `compile`, `imports`, `mcp-security`, `coder-safety`, `dashboard`, and `diagnostics`.
 
-This initial bridge is read-only. Code changes, shell commands, deployments, credentials, and account actions are intentionally not exposed until HARRY's admin-session authorization is wired into each tool and tested.
+The bridge does not expose arbitrary shell commands, arbitrary file writes, deployments, credentials, or account actions. Diagnostic execution is restricted to fixed Python commands, bounded to five minutes, and returns bounded output. Code changes remain Freebuff's separate development workflow; review every diff and preserve HARRY's admin/MFA controls.
