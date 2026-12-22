@@ -43,6 +43,9 @@ jobs:
       - name: Test read-only MCP filesystem boundaries
         run: python tests/mcp_server_test.py
 
+      - name: Test allowlisted MCP diagnostics runner
+        run: python tests/mcp_runner_test.py
+
       - name: Byte-compile every module
         run: python -m compileall -q harry_core main.py tests tools
 
