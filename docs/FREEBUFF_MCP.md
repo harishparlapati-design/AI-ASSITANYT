@@ -1,6 +1,6 @@
 # Freebuff local MCP connection
 
-HARRY exposes a deliberately read-only MCP server for local project inspection. It does not expose terminal execution, arbitrary file writes, secrets, runtime databases, logs, or personal data.
+HARRY exposes a bounded local MCP server for project inspection and predefined diagnostics. It does not expose arbitrary terminal execution, arbitrary file writes, secrets, runtime databases, logs, or personal data.
 
 ## Install on Windows
 
