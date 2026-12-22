@@ -154,7 +154,8 @@ Twelve suites, all green as of the last run: 74 + 51 + 50 + 46 + 44 + 39 + 37 +
 - No hosted deployment, no public URL, no APK, no installer (Inno Setup absent).
 - Video generation has no provider; image generation has no hosted provider.
 - Multi-process scaling is unsupported (in-process job table and SSE fan-out).
-- Memory and task history are shared per instance, not per account; only files
-  and jobs are tenant-scoped. Do not create two accounts on one instance if that
-  matters.
+- Memory, conversation history, task history, brain run logs and chat request
+  state are now per account in hosted mode (`tests/tenant_isolation_test.py`).
+  Two accounts can share one instance. The global emergency-stop flag and the
+  scheduler still operate on the local tenant only.
 - `pip-audit` was not run; dependency CVEs are unverified.

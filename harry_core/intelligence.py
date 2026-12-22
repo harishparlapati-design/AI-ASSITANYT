@@ -31,7 +31,7 @@ import threading
 import time
 import uuid
 
-from . import agents, communication, config, runtime_paths
+from . import agents, communication, config, runtime_paths, tenant
 
 log = logging.getLogger("harry.intelligence")
 
@@ -188,6 +188,9 @@ def _runs_path():
         return os.path.abspath(override)
     folder = os.path.join(runtime_paths.workspace_root(),
                           config.CONFIG.get("data_dir", "data"))
+    if not tenant.is_local():
+        # Hosted: decision records carry user text, so they are per account.
+        folder = os.path.join(folder, "tenants", tenant.current())
     return os.path.join(folder, "brain_runs.jsonl")
 
 

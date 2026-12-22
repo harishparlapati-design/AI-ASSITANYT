@@ -29,7 +29,7 @@ import time
 import uuid
 from collections import OrderedDict
 
-from . import events, config, runtime_paths
+from . import events, config, runtime_paths, tenant
 from .brain import get_brain
 from .security import get_permissions
 
@@ -84,7 +84,6 @@ def create_app():
     from flask import Flask, request, jsonify, Response, session
 
     app = Flask(__name__, static_folder=None)
-    brain = get_brain()
 
     # ---------------- remote / multi-device access -------------
     # Loopback is always allowed (single-user desktop). Any non-loopback client
@@ -147,9 +146,14 @@ def create_app():
         return str(uid or tenant.current() or "local")
 
     def _execute(rid, text, source, admin_info=None, conversation_id=None,
-                 conversation_owner=None):
+                 conversation_owner=None, tenant_name=None):
         started = time.perf_counter()
         entry = _requests.get(rid)
+        # Contextvars do not cross threads: restore the signed-in tenant first,
+        # so this request reads and writes that account's memory and tasks and
+        # never the shared local files.
+        tenant_token = tenant.set_tenant(
+            tenant_name if tenant_name is not None else tenant.current())
         # Privileged commands are authorised by the verified elevation token, not
         # by anything in the message. Contextvars must be set inside this thread.
         admin_token = None
@@ -157,7 +161,7 @@ def create_app():
             from . import admin as _admin
             admin_token = _admin.set_request_admin(admin_info)
         try:
-            answer = brain.handle_input(text, source=source, request_id=rid)
+            answer = get_brain().handle_input(text, source=source, request_id=rid)
             if entry is not None:
                 entry["status"] = "done"
                 entry["response"] = answer
@@ -191,6 +195,7 @@ def create_app():
                         log.debug("history append failed: %s", e)
                 log.info("request %s finished in %sms (%s)", rid,
                          entry["elapsed_ms"], entry["status"])
+            tenant.reset(tenant_token)
 
     # ---------------- routes ----------------
 
@@ -257,6 +262,7 @@ def create_app():
             return jsonify({"error": "empty"}), 400
         rid = str(payload.get("request_id") or "").strip() or uuid.uuid4().hex
         source = "ui-voice" if payload.get("source") == "ui-voice" else "ui"
+        owner = tenant.current()
         wait = bool(payload.get("wait"))
         # Optional conversation: the user turn is stored before work starts, so a
         # crash mid-answer still leaves the question in the history.
@@ -284,7 +290,7 @@ def create_app():
                 log.info("request %s reused (status %s)", rid, existing["status"])
                 return jsonify(_public(existing)), 200
             now = time.time()
-            key = (source, text.lower())
+            key = (owner, source, text.lower())
             prev = _recent_submits.get(key)
             if prev and now - prev[0] < _DUPLICATE_WINDOW:
                 prev_entry = _requests.get(prev[1])
@@ -292,6 +298,7 @@ def create_app():
                     log.info("duplicate submit suppressed (%s ~ %s)", rid, prev[1])
                     return jsonify({"status": "duplicate", "request_id": prev[1]}), 200
             entry = {"id": rid, "text": text, "source": source,
+                     "tenant": owner,
                      "status": "running", "response": None, "error": None,
                      "created": now, "elapsed_ms": None}
             _requests[rid] = entry
@@ -306,19 +313,22 @@ def create_app():
 
         if wait:
             _execute(rid, text, source, admin_info, conversation_id,
-                     conversation_owner)
+                     conversation_owner, tenant_name=owner)
             return jsonify(_public(entry)), 200
 
         threading.Thread(target=_execute,
                          args=(rid, text, source, admin_info, conversation_id,
-                               conversation_owner),
+                               conversation_owner, owner),
                          daemon=True, name=f"chat-{rid[:6]}").start()
         return jsonify(_public(entry)), 202
 
     @app.get("/api/request/<rid>")
     def request_state(rid):
         entry = _requests.get(rid)
-        if entry is None:
+        if (entry is None
+                or entry.get("tenant", tenant.LOCAL) != tenant.current()):
+            # Another account's request id is indistinguishable from an
+            # unknown one: nothing about its state or answer is returned.
             return jsonify({"error": "unknown request"}), 404
         return jsonify(_public(entry))
 
@@ -526,14 +536,15 @@ def create_app():
         tasks = [{"id": t["id"], "title": t["title"],
                   "status": t["status"], "created_at": t["created_at"]}
                  for t in get_engine().list_tasks(limit=20)]
+        current_brain = get_brain()
         return jsonify({
             "tasks": tasks,
             "tools": get_registry().names(),
             "memory": get_memory().stats(),
             "llm": llm_status(),
             "output_mode": config.CONFIG.get("voice", {}).get("output_mode", "both"),
-            "busy": bool(brain.busy),
-            "speaking": bool(brain.speaking or __import__(
+            "busy": bool(current_brain.busy),
+            "speaking": bool(current_brain.speaking or __import__(
                 "harry_core.speech", fromlist=["get_speaker"]
             ).get_speaker().speaking),
             "agents": [a["name"] for a in __import__(
@@ -616,10 +627,11 @@ def create_app():
     @app.post("/api/stop")
     def stop():
         events.emergency_stop("UI emergency stop")
-        brain.stop()
+        get_brain().stop()
         with _requests_lock:
             for entry in list(_requests.values()):
-                if entry["status"] == "running":
+                if (entry["status"] == "running"
+                        and entry.get("tenant", tenant.LOCAL) == tenant.current()):
                     entry["status"] = "cancelled"
                     entry["error"] = "emergency stop"
         return jsonify({"ok": True})
@@ -630,8 +642,16 @@ def create_app():
         t = get_engine().get(task_id)
         if not t:
             return jsonify({"error": "not found"}), 404
-        threading.Thread(target=lambda: get_engine().run_task(task_id),
-                         daemon=True).start()
+        owner = tenant.current()
+
+        def _run():
+            token = tenant.set_tenant(owner)
+            try:
+                get_engine().run_task(task_id)
+            finally:
+                tenant.reset(token)
+
+        threading.Thread(target=_run, daemon=True).start()
         return jsonify({"ok": True})
 
     @app.post("/api/config/output_mode")
@@ -672,7 +692,7 @@ def create_app():
     def test_speech():
         from .speech import get_speaker
         speaker = get_speaker()
-        if brain.speaking or speaker.speaking:
+        if get_brain().speaking or speaker.speaking:
             return jsonify({"ok": False, "error": "Harry is already speaking."}), 409
 
         def _test():

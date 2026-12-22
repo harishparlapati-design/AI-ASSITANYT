@@ -19,7 +19,7 @@ import threading
 import time
 import uuid
 
-from . import config, events, llm, timing
+from . import config, events, llm, tenant, timing
 from .memory import get_memory
 from .tools import get_registry
 
@@ -126,10 +126,14 @@ class Task:
 class TaskEngine:
     def __init__(self):
         from . import runtime_paths
-        self.path = os.path.join(
+        folder = os.path.join(
             runtime_paths.workspace_root(),
-            config.CONFIG.get("data_dir", "data"), "tasks.json",
+            config.CONFIG.get("data_dir", "data"),
         )
+        if not tenant.is_local():
+            # Hosted: each account has its own task history file.
+            folder = os.path.join(folder, "tenants", tenant.current())
+        self.path = os.path.join(folder, "tasks.json")
         self.tasks = {}
         self._lock = threading.RLock()
         self._load()
@@ -802,11 +806,16 @@ Respond JSON: {{"analysis": "...", "strategy": "retry" | "alternative",
         return answer
 
 
-_engine = None
+_engines = {}
+_engines_lock = threading.Lock()
 
 
 def get_engine():
-    global _engine
-    if _engine is None:
-        _engine = TaskEngine()
-    return _engine
+    """One task engine per tenant, so hosted users never see each other's tasks."""
+    name = tenant.current()
+    with _engines_lock:
+        engine = _engines.get(name)
+        if engine is None:
+            engine = TaskEngine()
+            _engines[name] = engine
+        return engine
