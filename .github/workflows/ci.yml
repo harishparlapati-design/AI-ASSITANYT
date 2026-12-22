@@ -34,6 +34,12 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install flask requests beautifulsoup4 psutil numpy sympy
 
+      - name: Validate optional MCP server
+        run: |
+          python -m pip install 'mcp>=1.9,<2'
+          python -m py_compile harry_core/mcp_server.py
+          python -c "from harry_core.mcp_server import mcp; print(mcp.name)"
+
       - name: Byte-compile every module
         run: python -m compileall -q harry_core main.py tests tools
 
