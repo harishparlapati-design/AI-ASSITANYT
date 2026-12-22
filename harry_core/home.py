@@ -480,7 +480,7 @@ function currentStreamBubble() {
 }
 async function send(text) {
   const message = String(text || '').trim();
-  if (!message || state.busy) return;
+  if ((!message && !state.attachments.length) || state.busy) return;
   if (!state.current) {
     try {
       const created = await api('/api/conversations', {method: 'POST', body: {}});
@@ -490,6 +490,10 @@ async function send(text) {
       return;
     }
   }
+  if (state.attachments.some((item) => !item.ok || !item.id)) {
+    toast('Attachment still uploading', 'Wait for every file to finish uploading before sending.');
+    return;
+  }
   const requestId = 'ui-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   state.requestId = requestId;
   state.busy = true;
@@ -497,15 +501,22 @@ async function send(text) {
   $('stopBtn').hidden = false;
   $('input').value = '';
   $('input').style.height = 'auto';
-  pushMessage('user', message);
+  const readyAttachments = state.attachments.filter((item) => item.ok && item.id);
+  const attachmentNames = readyAttachments.map((item) => item.name);
+  pushMessage('user', attachmentNames.length
+    ? message + '\n[Attached: ' + attachmentNames.join(', ') + ']'
+    : message);
   setFace('thinking');
-  const attachments = state.attachments.map((item) => item.name);
   const payload = {text: message, request_id: requestId, conversation_id: state.current};
-  if (attachments.length) {
-    payload.text = message + '\n\n[Attached: ' + attachments.join(', ') + ']';
+  if (readyAttachments.length) {
+    payload.attachments = readyAttachments.map((item) => item.id);
   }
   try {
     await api('/api/chat', {method: 'POST', body: payload});
+    if (readyAttachments.length) {
+      state.attachments = state.attachments.filter((item) => !readyAttachments.includes(item));
+      renderPreview();
+    }
   } catch (e) {
     finishRequest();
     toast('Harry could not take that request', e.message);
